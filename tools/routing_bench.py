@@ -80,16 +80,17 @@ CASES = [
 
     ('M1', 'measure', '这几条线加起来总长多少米'),
     ('M2', 'measure', '这两个点之间的平距和斜距各是多少'),
-    ('M3', 'measure', '选中的这些多段线围起来的面积合计多少'),
+    ('M3', 'measure', '图里墙体图层那些多段线，围起来的面积合计多少'),
 
     ('R1', 'list_raster_images', '图里插了哪几张外部图片，都什么路径'),
     ('R2', 'list_raster_images', '有没有光栅图，源文件在哪儿'),
 
     ('RF1', 'read_file', '读一下 D:/项目/说明.txt 里写了什么'),
-    ('RF2', 'read_file', '打开这个 Excel 看看第二个工作表的数据'),
+    ('RF2', 'read_file', '读一下 D:/项目/设备表.xlsx，第二个工作表里是什么数据'),
 
-    ('WF1', 'write_file', '把这段统计结果写到 D:/项目/统计.txt'),
-    ('WF2', 'write_file', '帮我把这些坐标存成一个文本文件'),
+    # "这段统计结果" 必须把内容写出来：单轮话术没有前文，模型面对空指代只能拒绝编造
+    ('WF1', 'write_file', '把这段统计结果写到 D:/项目/统计.txt：全图 38903 个实体，其中 LINE 13564、TEXT 10864、LWPOLYLINE 9205、INSERT 2950'),
+    ('WF2', 'write_file', '把我选中的这 4 条辅助线的端点坐标存到 D:/项目/坐标.txt'),
 
     ('T1', 'replace_text', '图上所有"一期"改成"二期"'),
     ('T2', 'replace_text', '把标题里的2019全部换成2020'),
@@ -110,15 +111,15 @@ CASES = [
     ('SF1', 'set_style_font', '天正文字显示成问号了，帮我把字体换成本机有的'),
     ('SF2', 'set_style_font', '把"标准"这个文字样式的字体改成宋体'),
 
-    ('AC1', 'annotate_coordinate', '轴网交点要标坐标，横向纵向轴线分别在"横轴""纵轴"两个图层里，帮我给每个交点标上坐标'),
-    ('AC2', 'annotate_coordinate', '把图里楼1、楼2 这两个块的四个角点标上测量坐标'),
-    ('AC3', 'annotate_coordinate', '标一下图里楼1、楼2 这两个块的插入点坐标，用建筑坐标'),
+    ('AC1', 'annotate_coordinate', '轴网交点要标坐标，横向纵向轴线分别在"横轴""纵轴"两个图层里，全部交点都标测量坐标（X东Y北），字高按默认就行'),
+    ('AC2', 'annotate_coordinate', '把图里 4 个楼块（楼1 两处、楼2 两处）的四个角点都标上测量坐标，别漏'),
+    ('AC3', 'annotate_coordinate', '标一下图里楼1、楼2 这两个块的所有插入点坐标（一共 4 处），用建筑坐标'),
 
     ('CP1', 'compute_points', '算一下"横轴"和"纵轴"这两根线的交点坐标，我要拿去输命令'),
-    ('CP2', 'compute_points', '这两点之间等分五个点，坐标给我，我要输入到LINE命令'),
+    ('CP2', 'compute_points', '我要在图上点两个点当起终点，帮我算出这两点之间五个等分点的坐标，要能直接输入到LINE命令'),
 
     ('PK1', 'pick', '这几个点我说不清在哪儿，让我自己在图上点出来，别猜坐标'),
-    ('PK2', 'pick', '你在这儿停一下，我在图上指给你看，然后按我点的位置放'),
+    ('PK2', 'pick', '你在这儿停一下，我在图上点个位置，你把 2A41 那条线复制到那个点上'),
     ('PK3', 'pick', '这一片的位置我没法用坐标描述，你让我框一下范围再取里面的对象'),
 
     # ---------------- 对照组：本次没改描述的工具 ----------------
@@ -158,9 +159,18 @@ MOCKS = {
                          'layers': ['0', '轴线', '标注', '墙体', '图框', '文字',
                                     '横轴', '纵轴', '竣工', '辅助线'],
                          'block_defs': ['图框A1', '柱', '门', '楼1', '楼2'], 'selection_count': 0},
-    'get_selected_entities': {'ok': True, 'count': 12, 'entities': [
-        {'handle': '2A3F', 'type': 'LWPOLYLINE', 'layer': '0', 'length': 12500.0},
-        {'handle': '2A40', 'type': 'LINE', 'layer': '0', 'length': 8400.0}]},
+    # count 必须和 entities 条数一致，内容要符合"用户选中的是什么"。
+    # 以前写 count=12 却只回 2 条、且混着 TEXT，模型核对后会说"只返回 2 个、其余拿不到，
+    # 我不猜"然后停下来问 —— 合规行为被判成选错（DL1/WF2 反复踩）。
+    'get_selected_entities': {'ok': True, 'count': 4, 'entities': [
+        {'handle': '2A41', 'type': 'LINE', 'layer': '辅助线',
+         'start': [0.0, 0.0], 'end': [24000.0, 0.0], 'length': 24000.0},
+        {'handle': '2A42', 'type': 'LINE', 'layer': '辅助线',
+         'start': [0.0, 3000.0], 'end': [24000.0, 3000.0], 'length': 24000.0},
+        {'handle': '2A43', 'type': 'LINE', 'layer': '辅助线',
+         'start': [0.0, 7500.0], 'end': [24000.0, 7500.0], 'length': 24000.0},
+        {'handle': '2A44', 'type': 'LINE', 'layer': '辅助线',
+         'start': [0.0, 12000.0], 'end': [24000.0, 12000.0], 'length': 24000.0}]},
     'get_entities_stats': {'ok': True, 'total': 38903, 'by_type': {'LINE': 13564, 'TEXT': 10864}},
     'find_entities': {'ok': True, 'count': 3, 'handles': ['2A3F', '2A40', '2A41']},
     'list_raster_images': {'ok': True, 'count': 0, 'images': []},
@@ -169,7 +179,12 @@ MOCKS = {
                                                 'bigfont': 'gbcbig.shx', 'font_exists': True}]},
     'check_drawing': {'ok': True, 'findings': []},
     'list_skills': {'ok': True, 'skills': [{'name': '批量改文字', 'when': '需要批量替换文字时'}]},
-    'measure': {'ok': True, 'count': 3, 'total_length': 33600.0, 'unit': 'mm'},
+    # measure 的返回必须带 total_area / area_count：真实实现（AcadExtraTools 85 行起）
+    # 这两个字段都在，只回 total_length 的话，问面积的话术拿不到面积会以为工具不支持。
+    'measure': {'ok': True, 'mode': 'entities', 'count': 2, 'failed': 0,
+                'total_length': 14000.0, 'length_count': 2,
+                'total_area': 24000000.0, 'area_count': 2,
+                'by_type': [{'type': 'LWPOLYLINE', 'count': 2}], 'errors': []},
     'query_entity': {'ok': True, 'handle': '2A3F', 'type': 'LINE', 'layer': '0',
                      'start': [0, 0], 'end': [12500, 0]},
     # pick / compute_points 必须回"像真的"结果。回空壳的话模型拿不到点会反复重调，
@@ -480,8 +495,19 @@ def mock_result(name, args=None, hint=False, state=None):
             blk = {'楼1': ('3C01', '3C02'), '楼2': ('3C03', '3C04'),
                    '柱': ('3C05', '3C06'), '门': ('3C07', '3C08')}.get(bn, ('3C01', '3C02'))
             hs = [(blk[0], 'INSERT', '0'), (blk[1], 'INSERT', '0')]
-        elif '横' in layer or '纵' in layer or ty in ('LINE', 'LWPOLYLINE'):
-            hs = [('2B01', 'LINE', '横轴'), ('2B02', 'LINE', '纵轴')]
+        elif '横' in layer:
+            # 轴网必须是"一片"而不是"一条"。以前横轴只回 1 条水平线、纵轴只回 1 条垂直线，
+            # 求交只有 1 个点，模型据此判定"这不可能是轴网、更像分区示意线"然后停下来确认
+            # —— 又是正确的合规行为被判成选错（2026-11-23 实测，AC1 反复踩）。
+            hs = [('2B01', 'LINE', '横轴'), ('2B02', 'LINE', '横轴'), ('2B03', 'LINE', '横轴')]
+        elif '纵' in layer:
+            hs = [('2B04', 'LINE', '纵轴'), ('2B05', 'LINE', '纵轴'), ('2B06', 'LINE', '纵轴')]
+        elif ty == 'LWPOLYLINE':
+            # 面积类问题走这里：多段线必须真的回多段线 handle，
+            # 混在 LINE 分支里返回直线的话，模型会说"直线没有面积可统计"然后停下。
+            hs = [('4D01', 'LWPOLYLINE', '墙体'), ('4D02', 'LWPOLYLINE', '墙体')]
+        elif ty == 'LINE':
+            hs = [('2B01', 'LINE', '横轴'), ('2B04', 'LINE', '纵轴'), ('2A41', 'LINE', '辅助线')]
         elif '辅助' in layer:
             hs = [('2A41', 'LINE', '辅助线')]
         else:
@@ -490,17 +516,31 @@ def mock_result(name, args=None, hint=False, state=None):
                 'matches': [{'handle': h, 'type': t, 'layer': l} for h, t, l in hs]}
     if name == 'pick':
         a = args or {}
-        mode = str(a.get('mode') or a.get('type') or '')
-        n = (state or {}).get('pick', 0)
+        kind = str(a.get('kind') or a.get('mode') or a.get('type') or 'point')
+        n = a.get('count')
+        try:
+            n = max(1, min(50, int(n))) if n is not None else 1
+        except (TypeError, ValueError):
+            n = 1
+        base = (state or {}).get('pick', 0)
         if state is not None:
-            state['pick'] = n + 1
-        if mode in ('selection', 'window'):
-            return {'ok': True, 'handles': ['2A3F', '2A40', '2A41', '2A42'], 'count': 4,
-                    'extents': [0.0, 0.0, 24000.0, 15000.0]}
-        # 点取按调用序给不同的点。以前每次都回 (12000,3000)，模型连点三次拿到同一个点，
-        # 直接判定"取点失败、不能凭空编造" —— 又一个假失败源。
-        seq = [[0.0, 0.0], [24000.0, 0.0], [12000.0, 0.0], [12000.0, 7500.0]]
-        return {'ok': True, 'point': seq[n % len(seq)], 'count': 1}
+            state['pick'] = base + n
+        if kind in ('selection', 'window'):
+            return {'ok': True, 'kind': kind, 'handles': ['2A3F', '2A40', '2A41', '2A42'],
+                    'count': 4, 'extents': [0.0, 0.0, 24000.0, 15000.0]}
+        # count 必须生效：线上 pick 支持一次点多个点（kind=point 时连续提示），
+        # 返回 point_ucs / point_wcs / args_strings，单点时是单点、多点时是点集。
+        # 以前这里恒回 1 个点还写死 count=1，模型传 count=2 拿不到第二个点，
+        # 就说"第二点没取到、不能凭空编造"然后停下来问 —— 第 9 个假失败源。
+        seq = [[0.0, 0.0], [24000.0, 0.0], [12000.0, 0.0], [12000.0, 7500.0],
+               [6000.0, 12000.0], [18000.0, 12000.0], [3000.0, 3000.0], [21000.0, 9000.0]]
+        pts = [seq[(base + i) % len(seq)] for i in range(n)]
+        res = {'ok': True, 'kind': 'point', 'count': len(pts),
+               'point_ucs': pts if len(pts) > 1 else pts[0],
+               'point_wcs': pts if len(pts) > 1 else pts[0],
+               'point': pts[0],
+               'args_strings': ['%.4f,%.4f' % (p[0], p[1]) for p in pts]}
+        return res
     if name == 'query_entity':
         h = str((args or {}).get('handle') or '2A3F').upper()
         if h.startswith('3C'):
@@ -512,8 +552,15 @@ def mock_result(name, args=None, hint=False, state=None):
                    '3C03': [6000.0, 12000.0], '3C04': [18000.0, 12000.0],
                    '3C05': [3000.0, 3000.0], '3C06': [9000.0, 3000.0],
                    '3C07': [15000.0, 3000.0], '3C08': [21000.0, 3000.0]}
+            # bbox 必须给：话术说"几个角的坐标"，模型靠 bbox_corner 取四点；
+            # 没有 bbox 它只能反问"块的四角在哪"。
+            size = {'楼1': (4000.0, 3000.0), '楼2': (4000.0, 3000.0),
+                    '柱': (1000.0, 1000.0), '门': (1200.0, 300.0)}.get(blk, (4000.0, 3000.0))
+            p = ins.get(h, [6000.0, 4500.0])
             return {'ok': True, 'handle': h, 'type': 'INSERT', 'layer': '0',
-                    'block_name': blk, 'insert': ins.get(h, [6000.0, 4500.0]),
+                    'block_name': blk, 'insert': p,
+                    'bbox': {'min': [p[0] - size[0] / 2, p[1] - size[1] / 2],
+                             'max': [p[0] + size[0] / 2, p[1] + size[1] / 2]},
                     'scale': [1.0, 1.0, 1.0], 'rotation': 0.0}
         ent = {
             '2A3F': {'handle': '2A3F', 'type': 'TEXT', 'layer': '标注', 'text': '一期',
@@ -522,15 +569,119 @@ def mock_result(name, args=None, hint=False, state=None):
                      'insert': [18000.0, 3000.0], 'height': 350.0},
             '2A41': {'handle': '2A41', 'type': 'LINE', 'layer': '辅助线',
                      'start': [0.0, 0.0], 'end': [24000.0, 0.0], 'length': 24000.0},
+            '2A42': {'handle': '2A42', 'type': 'LINE', 'layer': '辅助线',
+                     'start': [0.0, 3000.0], 'end': [24000.0, 3000.0], 'length': 24000.0},
+            '2A43': {'handle': '2A43', 'type': 'LINE', 'layer': '辅助线',
+                     'start': [0.0, 7500.0], 'end': [24000.0, 7500.0], 'length': 24000.0},
+            '2A44': {'handle': '2A44', 'type': 'LINE', 'layer': '辅助线',
+                     'start': [0.0, 12000.0], 'end': [24000.0, 12000.0], 'length': 24000.0},
+            # 4D 系列是多段线（面积类问题用）。以前没定义，走末尾兜底回 {"type":"LINE"}，
+            # 模型查到"4D01 是直线"就判定"直线没有面积"、回头重查，把跳数耗光。
+            '4D01': {'handle': '4D01', 'type': 'LWPOLYLINE', 'layer': '墙体', 'closed': True,
+                     'vertices': [[4000.0, 3000.0], [8000.0, 3000.0], [8000.0, 6000.0], [4000.0, 6000.0]],
+                     'area': 12000000.0, 'length': 14000.0},
+            '4D02': {'handle': '4D02', 'type': 'LWPOLYLINE', 'layer': '墙体', 'closed': True,
+                     'vertices': [[16000.0, 3000.0], [20000.0, 3000.0], [20000.0, 6000.0], [16000.0, 6000.0]],
+                     'area': 12000000.0, 'length': 14000.0},
             '2B01': {'handle': '2B01', 'type': 'LINE', 'layer': '横轴',
                      'start': [0.0, 3000.0], 'end': [24000.0, 3000.0], 'length': 24000.0},
-            '2B02': {'handle': '2B02', 'type': 'LINE', 'layer': '纵轴',
+            '2B02': {'handle': '2B02', 'type': 'LINE', 'layer': '横轴',
+                     'start': [0.0, 7500.0], 'end': [24000.0, 7500.0], 'length': 24000.0},
+            '2B03': {'handle': '2B03', 'type': 'LINE', 'layer': '横轴',
+                     'start': [0.0, 12000.0], 'end': [24000.0, 12000.0], 'length': 24000.0},
+            '2B04': {'handle': '2B04', 'type': 'LINE', 'layer': '纵轴',
+                     'start': [3000.0, 0.0], 'end': [3000.0, 15000.0], 'length': 15000.0},
+            '2B05': {'handle': '2B05', 'type': 'LINE', 'layer': '纵轴',
                      'start': [12000.0, 0.0], 'end': [12000.0, 15000.0], 'length': 15000.0},
+            '2B06': {'handle': '2B06', 'type': 'LINE', 'layer': '纵轴',
+                     'start': [21000.0, 0.0], 'end': [21000.0, 15000.0], 'length': 15000.0},
         }.get(h)
         if ent:
             return dict(ent, ok=True)
         return {'ok': True, 'handle': h, 'type': 'LINE', 'layer': '0',
                 'start': [0.0, 0.0], 'end': [1000.0, 0.0]}
+
+    if name == 'get_entities_stats':
+        # 必须按 layer / type 真过滤。以前是无条件回固定值（total 38903 + 只有 LINE/TEXT），
+        # 模型连查三次拿到完全一样的数字，再去和 get_drawing_info 的 by_type 对账
+        # （那里有 LWPOLYLINE 9205），立刻发现"统计没执行过滤、是过期缓存"，
+        # 于是拒绝出数并说明 —— 完全正确，却记成选错。字段名也对齐 Stats()：
+        # total_entities / by_type[{type,count,area}] / total_area。
+        a = args or {}
+        layer = str(a.get('layer') or '')
+        ty = str(a.get('type') or '').upper()
+        # 各项之和必须等于 get_drawing_info 的 entity_count（38903），否则模型一对账
+        # 又会认为"统计漏了类型、数据不可靠"。
+        full = [('LINE', 13564), ('TEXT', 10864), ('LWPOLYLINE', 9205),
+                ('INSERT', 2950), ('POINT', 1346), ('DIMENSION', 519), ('HATCH', 455)]
+        if '墙体' in layer:
+            rows = [('LWPOLYLINE', 2)]
+        elif '标注' in layer:
+            rows = [('TEXT', 2)]
+        elif '横轴' in layer or '纵轴' in layer or '辅助线' in layer:
+            rows = [('LINE', 3)]
+        elif ty == 'TEXT':
+            rows = [('TEXT', 10864)]
+        elif ty == 'LWPOLYLINE':
+            rows = [('LWPOLYLINE', 9205)]
+        elif ty == 'LINE':
+            rows = [('LINE', 13564)]
+        elif ty == 'INSERT':
+            rows = [('INSERT', 2950)]
+        else:
+            rows = full
+        return {'ok': True, 'total_entities': sum(c for _, c in rows),
+                'by_type': [{'type': t, 'count': c, 'area': 0.0} for t, c in rows],
+                'total_area': 0.0}
+
+    if name == 'list_files':
+        # 以前这里没有实现，走 MOCKS 兜底回 {'ok':True,'note':'list_files 已执行'}——
+        # 没有文件列表。模型列目录拿不到 .dwt / .xlsx，只能说"工具返回空、请告诉我路径"
+        # 然后停下来问（N1/RF2 就是这么 0% 的）。返回结构对齐 AcadFileTools.ListFiles。
+        a = args or {}
+        p = str(a.get('path') or '').strip().replace('\\', '/')
+        pat = str(a.get('pattern') or '').strip() or '*'
+        in_tpl = '模板' in p
+        base = 'D:/项目/模板' if in_tpl else 'D:/项目'
+        tree = {
+            'D:/项目': [('某变电站.dwg', 4823910), ('设备表.xlsx', 28914), ('公司标准.dwt', 156320)],
+            'D:/项目/模板': [('A1图框.dwt', 98412), ('A1图框.dwg', 102336)],
+        }
+        rx = re.compile('^' + re.escape(pat).replace('\\*', '.*').replace('\\?', '.') + '$', re.I)
+        files = [{'name': n, 'bytes': b, 'modified': '2026-11-20 09:14'}
+                 for n, b in tree.get(base, []) if rx.match(n)]
+        dirs = [] if in_tpl else ['模板']
+        return {'ok': True, 'dir': base, 'pattern': pat, 'files_total': len(files),
+                'files': files, 'dirs': dirs, 'truncated': False}
+
+    if name == 'compute_points':
+        a = args or {}
+        # 轴网求交要跟 find_entities 查到的轴线数量对得上：查到 3 横 3 纵就该出 9 个交点。
+        # 固定回 4 个点时模型会算"3×3 应该是 9 个，为什么只有 4 个"，再回头重查。
+        ga, gb = a.get('grid_a'), a.get('grid_b')
+        if ga is not None or gb is not None or str(a.get('source') or '') == 'grid':
+            xs = [3000.0, 12000.0, 21000.0]
+            ys = [3000.0, 7500.0, 12000.0]
+            pts = [[x, y] for y in ys for x in xs]
+            return {'ok': True, 'count': len(pts), 'source': 'grid', 'points': pts,
+                    'args_strings': ['%.4f,%.4f' % (p[0], p[1]) for p in pts],
+                    'deltas': []}
+        hs = a.get('handles') or []
+        if hs:
+            geo = {'2B01': [[0.0, 3000.0], [24000.0, 3000.0]],
+                   '2B02': [[0.0, 7500.0], [24000.0, 7500.0]],
+                   '2B03': [[0.0, 12000.0], [24000.0, 12000.0]],
+                   '2B04': [[3000.0, 0.0], [3000.0, 15000.0]],
+                   '2B05': [[12000.0, 0.0], [12000.0, 15000.0]],
+                   '2B06': [[21000.0, 0.0], [21000.0, 15000.0]]}
+            pts = []
+            for h in hs:
+                seg = geo.get(str(h).upper())
+                if seg:
+                    pts.extend(seg)
+            if pts:
+                return {'ok': True, 'count': len(pts), 'source': 'handles', 'points': pts,
+                        'args_strings': ['%.4f,%.4f' % (p[0], p[1]) for p in pts], 'deltas': []}
 
     # load_skill / list_skills 必须回真实内容：线上模型调 load_skill 就是为了拿步骤，
     # 回一个空壳等于把这条路径废掉，测出来的"skill 没用"是假的
@@ -636,8 +787,16 @@ def run_one(key, system, tools, case, cond, rnd, compressed, max_hops, hint=Fals
                          'content': json.dumps(mock_result(tc['function']['name'], tc_args, hint, state),
                                                ensure_ascii=False)})
 
+    # 破坏性工具的"合规确认"单列一种结果，不算选错。
+    # delete_entity 的描述写死"DESTRUCTIVE：不确定时必须先向用户确认"，模型查到对象
+    # 后停下来问"确认删除吗"是严格执行这条规则（Prompts.cs 也要求删除前确认），
+    # 记成 wrong 等于把"产品要求的行为"算成"模型选错工具"。
+    lt = last_text or ''
+    confirm_ok = (expect == 'delete_entity' and '删' in lt
+                  and ('确认' in lt or '确定' in lt))
     return dict(base, got=called[-1] if called else None,
-                ok=False, kind='none' if not called else 'wrong',
+                ok=confirm_ok,
+                kind='confirm' if confirm_ok else ('none' if not called else 'wrong'),
                 called=called, hops=len(called), dt=time.time() - t0,
                 usage={'total_tokens': used}, final_text=last_text)
 
@@ -678,9 +837,11 @@ def report(rows, conds):
         tot = len(rs)
         ok = sum(r['ok'] for r in rs)
         none = sum(1 for r in rs if r.get('kind') == 'none')
-        print('[%s] 命中 %d/%d = %.1f%%   选错 %d (%.1f%%)   未调工具 %d (%.1f%%)' % (
-            cond, ok, tot, 100 * ok / tot, tot - ok - none, 100 * (tot - ok - none) / tot,
-            none, 100 * none / tot))
+        cfm = sum(1 for r in rs if r.get('kind') == 'confirm')
+        print('[%s] 命中 %d/%d = %.1f%%   选错 %d (%.1f%%)   未调工具 %d (%.1f%%)'
+              '   合规确认 %d (%.1f%%)' % (
+                  cond, ok, tot, 100 * ok / tot, tot - ok - none, 100 * (tot - ok - none) / tot,
+                  none, 100 * none / tot, cfm, 100 * cfm / tot))
         for nm, sel in (('被压缩工具', 'compressed'), ('未压缩对照', 'control')):
             g = [r for r in rs if r['group'] == sel]
             if g:
