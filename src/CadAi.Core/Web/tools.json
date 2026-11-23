@@ -1330,7 +1330,7 @@
           },
           "max": {
             "type": "integer",
-            "description": "最多标几个点，默认 300。超出会截断并返回 truncated=true。"
+            "description": "最多标几个点，默认 300，上限 2000（超过按 2000 处理）。超出会截断并返回 truncated=true。"
           },
           "layer": {
             "type": "string",

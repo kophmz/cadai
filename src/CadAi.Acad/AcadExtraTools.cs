@@ -153,6 +153,9 @@ namespace CadAi.Acad
                     if (f.Match(e, tr)) candidates.Add(e);
             }
 
+            // 故意收完再判：MaxScan 是防"不带条件改全图"的安全阀，不是性能保护。
+            // 报错要把真实命中数给出去，模型才知道范围宽到什么程度、该收窄多少；
+            // 在匹配循环里提前 break 只能报 2001，反而说不出真实规模。
             const int MaxScan = 2000;
             if (candidates.Count > MaxScan)
                 return ErrObj("FILTER_TOO_BROAD",
