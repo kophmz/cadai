@@ -101,8 +101,8 @@ CASES = [
     ('CK1', 'check_drawing', '这张图有没有问题，帮我体检一下'),
     ('CK2', 'check_drawing', '出图前检查一遍有没有空文字、丢块、图层异常'),
 
-    ('AP1', 'apply_ops', '这三件事一次做完：把"一期"改成"二期"、把这些移到"竣工"图层、再删掉辅助线，中间任何一步失败就全部回退'),
-    ('AP2', 'apply_ops', '我要批量处理三十多处，这些文字要改、图层要归位，别一个一个来，中间出错就全部回退'),
+    ('AP1', 'apply_ops', '这三件事一次做完：把"标注"图层里所有"一期"改成"二期"、把改到的这些文字挪到"竣工"图层、再删掉"辅助线"图层上的线，中间任何一步失败就全部回退'),
+    ('AP2', 'apply_ops', '标注图层里"一期"要全部改成"二期"，改完的文字还要挪到"竣工"图层，别一个一个来，两件事一起提交，中间出错就全部回退'),
 
     ('TS1', 'get_text_styles', '这张图用了哪些文字样式，字体文件分别是啥'),
     ('TS2', 'get_text_styles', '看看文字样式里有没有字体丢失的'),
@@ -111,8 +111,8 @@ CASES = [
     ('SF2', 'set_style_font', '把"标准"这个文字样式的字体改成宋体'),
 
     ('AC1', 'annotate_coordinate', '轴网交点要标坐标，横向纵向轴线分别在"横轴""纵轴"两个图层里，帮我给每个交点标上坐标'),
-    ('AC2', 'annotate_coordinate', '把这几栋楼的四个角点标上测量坐标'),
-    ('AC3', 'annotate_coordinate', '标一下这几个块的插入点坐标，用建筑坐标'),
+    ('AC2', 'annotate_coordinate', '把图里楼1、楼2 这两个块的四个角点标上测量坐标'),
+    ('AC3', 'annotate_coordinate', '标一下图里楼1、楼2 这两个块的插入点坐标，用建筑坐标'),
 
     ('CP1', 'compute_points', '算一下"横轴"和"纵轴"这两根线的交点坐标，我要拿去输命令'),
     ('CP2', 'compute_points', '这两点之间等分五个点，坐标给我，我要输入到LINE命令'),
@@ -130,8 +130,8 @@ CASES = [
     ('E2', 'get_entities_stats', '按"楼栋"这个属性分组统计各有多少户'),
     ('C1', 'capture_view', '把现在屏幕上的样子截给我看'),
     ('C2', 'capture_view', '截个图，我要看现在视图的整体效果'),
-    ('TR1', 'transform_entities', '把这几条线整体往东移5米'),
-    ('TR2', 'transform_entities', '把这些对象绕原点旋转30度'),
+    ('TR1', 'transform_entities', '把"辅助线"图层上的线整体往东移5米'),
+    ('TR2', 'transform_entities', '把"辅助线"图层上的线绕原点旋转30度'),
     ('DR1', 'draw_entities', '画一个100x200的矩形，中心在原点'),
     ('DR2', 'draw_entities', '在这张图上画三个半径5、间距20的圆'),
     ('DL1', 'delete_entity', '把这几根辅助线删掉'),
@@ -155,8 +155,9 @@ MOCKS = {
                          'entity_count': 38903,
                          'by_type': {'LINE': 13564, 'TEXT': 10864, 'LWPOLYLINE': 9205,
                                      'INSERT': 2950, 'DIMENSION': 519, 'HATCH': 455},
-                         'layers': ['0', '轴线', '标注', '墙体', '图框', '文字'],
-                         'block_defs': ['图框A1', '柱', '门'], 'selection_count': 0},
+                         'layers': ['0', '轴线', '标注', '墙体', '图框', '文字',
+                                    '横轴', '纵轴', '竣工', '辅助线'],
+                         'block_defs': ['图框A1', '柱', '门', '楼1', '楼2'], 'selection_count': 0},
     'get_selected_entities': {'ok': True, 'count': 12, 'entities': [
         {'handle': '2A3F', 'type': 'LWPOLYLINE', 'layer': '0', 'length': 12500.0},
         {'handle': '2A40', 'type': 'LINE', 'layer': '0', 'length': 8400.0}]},
@@ -171,6 +172,16 @@ MOCKS = {
     'measure': {'ok': True, 'count': 3, 'total_length': 33600.0, 'unit': 'mm'},
     'query_entity': {'ok': True, 'handle': '2A3F', 'type': 'LINE', 'layer': '0',
                      'start': [0, 0], 'end': [12500, 0]},
+    # pick / compute_points 必须回"像真的"结果。回空壳的话模型拿不到点会反复重调，
+    # 把跳数耗光，最后被截断而不是选错——测出来的 0% 是假的（2026-11-23 实测踩到）。
+    'pick': {'ok': True, 'point': [12000.0, 3000.0],
+             'handles': ['2A3F', '2A40', '2A41', '2A42'], 'count': 4,
+             'extents': [0.0, 0.0, 24000.0, 15000.0]},
+    'compute_points': {'ok': True, 'count': 4, 'source': 'grid',
+                       'points': [[12000.0, 3000.0], [18000.0, 3000.0],
+                                  [12000.0, 7500.0], [18000.0, 7500.0]],
+                       'args_strings': ['12000.0000,3000.0000', '18000.0000,3000.0000',
+                                        '12000.0000,7500.0000', '18000.0000,7500.0000']},
 }
 
 TOOL_REQUIRED = {}
@@ -186,6 +197,93 @@ HINT_FIND = ('命中 37 个。要一起改就用 apply_ops（一次事务提交�
              '只想改其中一部分，就加过滤条件再查一次。')
 HINT_CP = ('这 24 个点要标坐标就用 annotate_coordinate，points 直接传上面的 points 数组，'
            '不要逐点 draw_entities 拼文字（那样编号、引线、精度都要自己做）。只要坐标就到此为止。')
+
+
+# ---- 工具子集对照实验（动态工具加载）----
+# 线上 36 个工具一次全塞给模型。第三方实测（RAG-MCP、Anthropic Tool Search）的一致结论是
+# 候选池越小选得越准：全量 13.62% -> 筛到短名单 43.13%，平均 7 个工具约等于固定 50 个的覆盖率。
+# 这里做配对 A/B：A = 全量，B = 按意图 lane 只发相关的一小组。
+# 关键：lane 里必须同时保留竞争工具（apply_ops 与 transform_entities 同组、annotate_coordinate
+# 与 compute_points/draw_entities 同组），否则测的就不是"候选池变小"，而是"直接把答案塞给模型"。
+LANES = {
+    'write': ['get_drawing_info', 'get_selected_entities', 'find_entities', 'query_entity',
+              'transform_entities', 'replace_text', 'delete_entity', 'apply_ops',
+              'draw_entities', 'undo', 'zoom_to', 'inspect'],
+    'coord': ['get_drawing_info', 'get_selected_entities', 'find_entities', 'query_entity',
+              'compute_points', 'annotate_coordinate', 'draw_entities', 'pick',
+              'measure', 'zoom_to', 'inspect'],
+    'query': ['get_drawing_info', 'get_selected_entities', 'find_entities', 'query_entity',
+              'get_entities_stats', 'measure', 'get_layouts', 'capture_view'],
+    'view':  ['get_drawing_info', 'get_layouts', 'capture_view', 'list_raster_images',
+              'show_raster_image', 'check_drawing', 'zoom_to', 'inspect'],
+    'file':  ['get_drawing_info', 'read_file', 'write_file', 'list_files'],
+    'doc':   ['get_drawing_info', 'new_drawing', 'open_drawing', 'save_drawing',
+              'close_drawing', 'set_units', 'purge_unused', 'set_layer_state',
+              'check_drawing', 'inspect'],
+    'style': ['get_drawing_info', 'find_entities', 'query_entity', 'get_text_styles',
+              'set_style_font', 'replace_text', 'undo'],
+    'skill': ['get_drawing_info', 'list_skills', 'load_skill'],
+}
+
+CASE_LANE = {
+    'L1': 'view', 'L2': 'view', 'L3': 'view',
+    'F1': 'query', 'F2': 'query', 'F3': 'query',
+    'Q1': 'query', 'Q2': 'query', 'Q3': 'query',
+    'M1': 'query', 'M2': 'query', 'M3': 'query',
+    'R1': 'view', 'R2': 'view',
+    'RF1': 'file', 'RF2': 'file',
+    'WF1': 'file', 'WF2': 'file',
+    'T1': 'write', 'T2': 'write', 'T3': 'write',
+    'N1': 'doc', 'N2': 'doc',
+    'CK1': 'view', 'CK2': 'view',
+    'AP1': 'write', 'AP2': 'write',
+    'TS1': 'style', 'TS2': 'style',
+    'SF1': 'style', 'SF2': 'style',
+    'AC1': 'coord', 'AC2': 'coord', 'AC3': 'coord',
+    'CP1': 'coord', 'CP2': 'coord',
+    'PK1': 'coord', 'PK2': 'coord', 'PK3': 'coord',
+    'D1': 'query', 'D2': 'query',
+    'S1': 'query', 'S2': 'query',
+    'E1': 'query', 'E2': 'query',
+    'C1': 'view', 'C2': 'view',
+    'TR1': 'write', 'TR2': 'write',
+    'DR1': 'write', 'DR2': 'write',
+    'DL1': 'write', 'DL2': 'write',
+    'U1': 'write', 'U2': 'write',
+    'Z1': 'view', 'Z2': 'view',
+    'K1': 'skill', 'K2': 'skill', 'K3': 'skill',
+}
+
+SUBSET_AB = False
+SUBSET_MIN = False
+
+# 极简 lane：把竞争工具彻底拿掉，专门区分两件事——"缩小候选池"与"消除重叠"。
+# write 去掉 transform_entities / replace_text / delete_entity（apply_ops 都能包）；
+# coord 去掉 draw_entities / measure / get_selected_entities（annotate_coordinate 能包）。
+# 只有这两组存在真竞争，其余 lane 不设极简版，回落普通 LANES。
+LANES_MIN = {
+    'write': ['get_drawing_info', 'find_entities', 'query_entity',
+              'apply_ops', 'undo', 'zoom_to', 'inspect'],
+    'coord': ['get_drawing_info', 'find_entities', 'query_entity',
+              'compute_points', 'annotate_coordinate', 'pick', 'zoom_to', 'inspect'],
+}
+
+
+def lane_tools(lane):
+    """该 lane 要暴露的工具名。开了 --subset-min 且该 lane 有极简版时用极简版。"""
+    if not lane:
+        return None
+    table = LANES_MIN if (SUBSET_MIN and lane in LANES_MIN) else LANES
+    return table[lane]
+
+
+def subset_schema(schemas, lane):
+    """只留该 lane 的工具定义。lane 为 None 时返回全量。"""
+    names = lane_tools(lane)
+    if names is None:
+        return schemas
+    keep = set(names)
+    return [t for t in schemas if t.get('function', t).get('name') in keep]
 
 
 # ---------------------------------------------------------------- schema
@@ -220,8 +318,12 @@ def schema_signature(schemas):
 
 # ---------------------------------------------------------------- system prompt
 
-def build_system(memory='', skills='', extra=''):
-    """按 Prompts.cs 逐行抽字面量拼装，不手抄（手抄会失真，而措辞直接影响行为）。"""
+def build_system(memory='', skills='', extra='', tool_names=None):
+    """按 Prompts.cs 逐行抽字面量拼装，不手抄（手抄会失真，而措辞直接影响行为）。
+
+    tool_names：只给这些工具时，【可用工具】那一行同步裁剪。subset 实验必须传，
+    否则 system 里列着 36 个工具、实际只发 12 个，测出来的是"信息矛盾"不是"池子变小"。
+    """
     src = open(PROMPTS_CS, encoding='utf-8').read()
     items = []
     for m in re.finditer(r'sb\.AppendLine\((.*?)\);', src, re.S):
@@ -235,7 +337,7 @@ def build_system(memory='', skills='', extra=''):
         else:
             items.append(('expr', arg))
 
-    names = [s['function']['name'] for s in load_schema_worktree()]
+    names = tool_names if tool_names is not None else [s['function']['name'] for s in load_schema_worktree()]
     tool_line = '【可用工具】' + ' / '.join(names)
 
     out = []
@@ -344,7 +446,7 @@ def _skill_index():
     return _SKILLS
 
 
-def mock_result(name, args=None, hint=False):
+def mock_result(name, args=None, hint=False, state=None):
     # --hint-ab 模式：把 find_entities / compute_points 换成"像真的"批量结果。
     # 命中数必须 >5，否则线上那段 next_hint 根本不触发，测出来是假空。
     if HINT_AB:
@@ -362,6 +464,73 @@ def mock_result(name, args=None, hint=False):
             if hint:
                 r['next_hint'] = HINT_CP
             return r
+
+    # 探查结果必须"自洽"：query_entity 按 handle 回不同实体，find_entities 按条件回不同类型的
+    # handle。以前两者固定返回同一份数据，模型发现"3 个 handle 查出同一条线"就判定数据矛盾、
+    # 停下来问用户——这是完全正确的合规行为，却被记成"没选对工具"。2026-11-23 实测踩到，
+    # 是这套评测台最大的假失败源（apply_ops 的 0% 就是这么来的）。
+    if name == 'find_entities':
+        a = args or {}
+        bn = str(a.get('block_name') or '')
+        layer = str(a.get('layer') or '')
+        ty = str(a.get('type') or '').upper()
+        if bn:
+            # 块名必须影响结果。以前任何条件都回同一份数据，模型传 block_name=楼1 / 柱 / 不存在的
+            # 块名全都一样，它会判定"接口自相矛盾"然后停下来问 —— 又是正确的合规行为被判成选错。
+            blk = {'楼1': ('3C01', '3C02'), '楼2': ('3C03', '3C04'),
+                   '柱': ('3C05', '3C06'), '门': ('3C07', '3C08')}.get(bn, ('3C01', '3C02'))
+            hs = [(blk[0], 'INSERT', '0'), (blk[1], 'INSERT', '0')]
+        elif '横' in layer or '纵' in layer or ty in ('LINE', 'LWPOLYLINE'):
+            hs = [('2B01', 'LINE', '横轴'), ('2B02', 'LINE', '纵轴')]
+        elif '辅助' in layer:
+            hs = [('2A41', 'LINE', '辅助线')]
+        else:
+            hs = [('2A3F', 'TEXT', '标注'), ('2A40', 'TEXT', '标注')]
+        return {'ok': True, 'total_matches': len(hs), 'returned': len(hs), 'truncated': False,
+                'matches': [{'handle': h, 'type': t, 'layer': l} for h, t, l in hs]}
+    if name == 'pick':
+        a = args or {}
+        mode = str(a.get('mode') or a.get('type') or '')
+        n = (state or {}).get('pick', 0)
+        if state is not None:
+            state['pick'] = n + 1
+        if mode in ('selection', 'window'):
+            return {'ok': True, 'handles': ['2A3F', '2A40', '2A41', '2A42'], 'count': 4,
+                    'extents': [0.0, 0.0, 24000.0, 15000.0]}
+        # 点取按调用序给不同的点。以前每次都回 (12000,3000)，模型连点三次拿到同一个点，
+        # 直接判定"取点失败、不能凭空编造" —— 又一个假失败源。
+        seq = [[0.0, 0.0], [24000.0, 0.0], [12000.0, 0.0], [12000.0, 7500.0]]
+        return {'ok': True, 'point': seq[n % len(seq)], 'count': 1}
+    if name == 'query_entity':
+        h = str((args or {}).get('handle') or '2A3F').upper()
+        if h.startswith('3C'):
+            blk = {'3C01': '楼1', '3C02': '楼1', '3C03': '楼2', '3C04': '楼2',
+                   '3C05': '柱', '3C06': '柱', '3C07': '门', '3C08': '门'}.get(h, '楼1')
+            # 插入点必须各不相同：全都回同一个坐标时，模型会判定"4 个点完全重合、标出来没意义"
+            # 然后停下来确认——又是合规行为被判成选错。
+            ins = {'3C01': [6000.0, 4500.0], '3C02': [18000.0, 4500.0],
+                   '3C03': [6000.0, 12000.0], '3C04': [18000.0, 12000.0],
+                   '3C05': [3000.0, 3000.0], '3C06': [9000.0, 3000.0],
+                   '3C07': [15000.0, 3000.0], '3C08': [21000.0, 3000.0]}
+            return {'ok': True, 'handle': h, 'type': 'INSERT', 'layer': '0',
+                    'block_name': blk, 'insert': ins.get(h, [6000.0, 4500.0]),
+                    'scale': [1.0, 1.0, 1.0], 'rotation': 0.0}
+        ent = {
+            '2A3F': {'handle': '2A3F', 'type': 'TEXT', 'layer': '标注', 'text': '一期',
+                     'insert': [12000.0, 3000.0], 'height': 350.0},
+            '2A40': {'handle': '2A40', 'type': 'TEXT', 'layer': '标注', 'text': '一期',
+                     'insert': [18000.0, 3000.0], 'height': 350.0},
+            '2A41': {'handle': '2A41', 'type': 'LINE', 'layer': '辅助线',
+                     'start': [0.0, 0.0], 'end': [24000.0, 0.0], 'length': 24000.0},
+            '2B01': {'handle': '2B01', 'type': 'LINE', 'layer': '横轴',
+                     'start': [0.0, 3000.0], 'end': [24000.0, 3000.0], 'length': 24000.0},
+            '2B02': {'handle': '2B02', 'type': 'LINE', 'layer': '纵轴',
+                     'start': [12000.0, 0.0], 'end': [12000.0, 15000.0], 'length': 15000.0},
+        }.get(h)
+        if ent:
+            return dict(ent, ok=True)
+        return {'ok': True, 'handle': h, 'type': 'LINE', 'layer': '0',
+                'start': [0.0, 0.0], 'end': [1000.0, 0.0]}
 
     # load_skill / list_skills 必须回真实内容：线上模型调 load_skill 就是为了拿步骤，
     # 回一个空壳等于把这条路径废掉，测出来的"skill 没用"是假的
@@ -419,6 +588,8 @@ def run_one(key, system, tools, case, cond, rnd, compressed, max_hops, hint=Fals
     msgs = [{'role': 'system', 'content': system},
             {'role': 'user', 'content': build_user_text(cid, prompt)}]
     called, t0, used = [], time.time(), 0
+    last_text = ''
+    state = {'pick': 0}          # 每条 case 一份，给 pick 这种"按次返回不同结果"的 mock 用
     base = {'id': cid, 'cond': cond, 'round': rnd, 'expect': expect,
             'group': 'compressed' if expect in compressed else 'control'}
 
@@ -431,6 +602,8 @@ def run_one(key, system, tools, case, cond, rnd, compressed, max_hops, hint=Fals
         msg = resp['choices'][0].get('message', {})
         tcs = msg.get('tool_calls') or []
         if not tcs:
+            # 记下模型"不调工具时说的话"——用来区分"选错了工具"和"它认为没工具能做"
+            last_text = msg.get('content') or ''
             break
 
         name = tcs[0]['function']['name']
@@ -445,7 +618,7 @@ def run_one(key, system, tools, case, cond, rnd, compressed, max_hops, hint=Fals
             return dict(base, got=name, ok=True, kind='hit', args=args,
                         missing=[k for k in need if k not in args],
                         hops=hop + 1, called=called, dt=time.time() - t0,
-                        usage={'total_tokens': used})
+                        usage={'total_tokens': used}, final_text=last_text)
 
         # 回填 mock，让对话继续。带 tool_calls 的 assistant 消息必须回传
         # reasoning_content，否则 DeepSeek 直接 400。
@@ -460,13 +633,13 @@ def run_one(key, system, tools, case, cond, rnd, compressed, max_hops, hint=Fals
             except Exception:
                 tc_args = {}
             msgs.append({'role': 'tool', 'tool_call_id': tc['id'],
-                         'content': json.dumps(mock_result(tc['function']['name'], tc_args, hint),
+                         'content': json.dumps(mock_result(tc['function']['name'], tc_args, hint, state),
                                                ensure_ascii=False)})
 
     return dict(base, got=called[-1] if called else None,
                 ok=False, kind='none' if not called else 'wrong',
                 called=called, hops=len(called), dt=time.time() - t0,
-                usage={'total_tokens': used})
+                usage={'total_tokens': used}, final_text=last_text)
 
 
 # ---------------------------------------------------------------- 报告
@@ -574,11 +747,20 @@ def report(rows, conds):
 # ---------------------------------------------------------------- main
 
 def cmd_run(a):
-    global HINT_AB
+    global HINT_AB, SUBSET_AB, SUBSET_MIN
     key = read_api_key()
+    if getattr(a, 'subset_min', False):
+        a.subset = True
+        SUBSET_MIN = True
+    if getattr(a, 'hint_ab', False) and getattr(a, 'subset', False):
+        print('!! --hint-ab 与 --subset 是两个变量，别同时开')
+        return
     if getattr(a, 'hint_ab', False):
         HINT_AB = True
         print('!! --hint-ab：对照的是工具返回值里的 next_hint（A=不带 / B=带），不是 schema')
+    if getattr(a, 'subset', False):
+        SUBSET_AB = True
+        print('!! --subset：对照的是暴露的工具数量（A=全量 / B=按意图 lane 子集），schema 内容不变')
     mem, skills = load_user_context(a.no_skills)
     system = build_system(mem, skills)
     if a.no_skills:
@@ -595,6 +777,8 @@ def cmd_run(a):
     print('工作区   : %d 字符  (%+0.1f%%)' % (n2, 100 * (n2 - n1) / n1))
     if t1 == t2 and getattr(a, 'hint_ab', False):
         print('   （hint 实验：两边 schema 一致是预期的，变量只在工具返回值里）')
+    elif t1 == t2 and getattr(a, 'subset', False):
+        print('   （subset 实验：两边 schema 内容一致是预期的，变量只在发给模型的工具条数）')
     elif t1 == t2:
         if not a.force:
             print('\n两边 schema 完全一致，差异必然为 0（除非你想测纯噪声基线）。')
@@ -617,11 +801,35 @@ def cmd_run(a):
 
     if getattr(a, 'hint_ab', False):
         # 两边 schema 都一样，只让 B 条件的工具返回值带 next_hint
-        jobs = [(c, cond, r, cur, cond == 'B')
+        jobs = [(c, cond, r, cur, cond == 'B', system)
                 for cond in ('A', 'B') for r in range(1, a.rounds + 1) for c in cases]
         print('条件：A = 返回值不带 next_hint，B = 带（其余完全一致）')
+    elif getattr(a, 'subset', False):
+        # 两边都用当前工作区 schema，只让 B 条件裁成 lane 子集；
+        # system 里的【可用工具】同步裁，否则是"信息矛盾"而不是"池子变小"
+        lane_sys, lane_size, jobs, skipped = {}, {}, [], []
+        for cond in ('A', 'B'):
+            for r in range(1, a.rounds + 1):
+                for c in cases:
+                    if cond == 'A':
+                        jobs.append((c, cond, r, cur, False, system))
+                        continue
+                    lane = CASE_LANE.get(c[0])
+                    sub = subset_schema(cur, lane)
+                    if lane and lane not in lane_sys:
+                        names = [t['function']['name'] for t in sub]
+                        lane_sys[lane] = build_system(mem, skills, tool_names=names)
+                        lane_size[lane] = len(names)
+                    if not any(t['function']['name'] == c[1] for t in sub):
+                        skipped.append(c[0])
+                        continue
+                    jobs.append((c, cond, r, sub, False, lane_sys.get(lane, system)))
+        if skipped:
+            print('!! 这些 case 的 lane 里没有期望工具，B 条件跳过: %s' % skipped)
+        print('条件：A = 全量 %d 个工具，B = 按 lane 裁剪：%s' % (
+            len(cur), '  '.join('%s:%d' % (k, lane_size[k]) for k in LANES if k in lane_size)))
     else:
-        jobs = [(c, cond, r, base if cond == 'A' else cur, False)
+        jobs = [(c, cond, r, base if cond == 'A' else cur, False, system)
                 for cond in ('A', 'B') for r in range(1, a.rounds + 1) for c in cases]
     print('模型 %s ｜ %d 条话术 × 2 条件 × %d 轮 = %d 次调用' % (
         MODEL, len(cases), a.rounds, len(jobs)))
@@ -629,8 +837,8 @@ def cmd_run(a):
     lock, done = threading.Lock(), [0]
 
     def task(job):
-        c, cond, r, sch, hint = job
-        res = run_one(key, system, sch, c, cond, r, compressed, a.max_hops, hint)
+        c, cond, r, sch, hint, sys_ = job
+        res = run_one(key, sys_, sch, c, cond, r, compressed, a.max_hops, hint)
         with lock:
             done[0] += 1
             if done[0] % 20 == 0:
@@ -673,6 +881,10 @@ def main():
     r.add_argument('--force', action='store_true', help='两边 schema 一致时也照跑（测噪声基线）')
     r.add_argument('--hint-ab', action='store_true',
                    help='对照工具返回值里的 next_hint（A=不带 / B=带），不动 schema')
+    r.add_argument('--subset', action='store_true',
+                   help='对照暴露的工具数量（A=全量 / B=按意图 lane 子集），schema 内容不变')
+    r.add_argument('--subset-min', action='store_true',
+                   help='subset 的极简版：把 write/coord 里的竞争工具也拿掉，测"消除重叠"而不是"缩小池子"')
     r.set_defaults(func=cmd_run)
 
     p = sub.add_parser('report', help='分析已有结果')
