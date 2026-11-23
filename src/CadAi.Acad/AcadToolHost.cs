@@ -98,6 +98,8 @@ namespace CadAi.Acad
                 // 拾取：GetPoint / GetSelection / GetCorner 是阻塞的，会一直等用户操作，
                 // 绝不能带着事务挂在这儿（事务开那么久，后面读实体全是旧状态）
                 if (tool == "pick") return Pick(doc, a).ToString(Formatting.None);
+                // 差异对比：自己开事务（要遍历全图，且落盘必须在事务外做文件 IO）
+                if (tool == "inspect") return InspectTool(doc, a);
 
                 using (var tr = doc.Database.TransactionManager.StartTransaction())
                 {

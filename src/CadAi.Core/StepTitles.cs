@@ -131,6 +131,11 @@ namespace CadAi.Core
                     return Str(args, "name");
                 case "check_drawing":
                     return "";
+                case "inspect":
+                    var mode = Str(args, "mode");
+                    if (mode.Length == 0) mode = "bounds";
+                    var scope = Str(args, "layer");
+                    return scope.Length > 0 ? mode + " · 图层 " + scope : mode;
 
                 // ── 写 ──
                 case "draw_entities":

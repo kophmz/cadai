@@ -1004,6 +1004,46 @@
   {
     "type": "function",
     "function": {
+      "name": "inspect",
+      "description": "看图纸改动：snapshot 建基线落文件、bounds 看整体与按图层范围、diff 相对基线比增删改（handle 级）。改图前 snapshot、改完 diff，就能确认到底动了哪些实体。三个模式都只读，snapshot 只写 users\\baseline，不动图纸。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "snapshot",
+              "bounds",
+              "diff"
+            ],
+            "description": "snapshot 建基线；bounds 包围盒与计数；diff 与基线比对。默认 bounds"
+          },
+          "layer": {
+            "type": "string",
+            "description": "只处理这个图层"
+          },
+          "handles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "只处理这些 handle"
+          },
+          "baseline": {
+            "type": "string",
+            "description": "diff 用的基线文件；省略则用当前图纸的默认基线"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "图纸差异对比"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "apply_ops",
       "description": "原子批：多个写操作在同一事务执行，任一失败整批回滚。默认 dry_run 只回 plan。可选 tool 见 ops[].tool。",
       "parameters": {
