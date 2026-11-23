@@ -18,7 +18,7 @@
     "type": "function",
     "function": {
       "name": "get_layouts",
-      "description": "读取图纸里所有布局(PaperSpace/Layout)及其视口(Viewport)的真实参数。回答『有几个布局』『布局名是什么』『视口在哪、多大、比例多少、有没有转正、锁没锁』『出图为什么偏了/空白』必须用它，模型空间里看不到这些。返回每个布局：名称、TabOrder、纸面尺寸(mm)、实体计数、视口数；每个视口：handle、number(1=图纸空间本身)、center(图纸坐标)、width/height(mm)、custom_scale、twist_deg、view_center/view_target(模型坐标)、view_height、locked、on。",
+      "description": "列出所有布局及视口真实参数：纸面尺寸、视口数、各视口 center/width/height/custom_scale/twist_deg/locked。number=1 是图纸空间本身。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -61,7 +61,7 @@
     "type": "function",
     "function": {
       "name": "find_entities",
-      "description": "按条件搜索模型空间实体，返回 handle 列表及外包围盒。所有过滤条件为 AND 关系，全部可选。业务属性存在 XData 里（如 SOUTH/VegType/CASS 编码），请用 xdata_app + xdata_contains 搜索，不要遍历。返回结果可能被截断（truncated=true），此时应加更严格的条件而不是提高 limit。",
+      "description": "按条件搜模型空间实体，返回 handle 与外包围盒。过滤条件 AND 关系、均可选；业务属性存在 XData 里，用 xdata_app/xdata_contains 搜，不要遍历。结果截断时加严条件，别抬 limit。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -109,7 +109,7 @@
     "type": "function",
     "function": {
       "name": "query_entity",
-      "description": "按 handle 查询单个实体的完整属性与几何（线端点/长度，圆或弧的圆心半径，多段线顶点/长度/面积，文字内容，块名/插入点/缩放/属性，填充图案/面积）以及全部 XData 业务属性。handle 必须来自 get_selected_entities 或 find_entities 的返回值。禁止在批量统计场景逐个调用本工具。",
+      "description": "按 handle 查单个实体的完整属性与几何（端点/长度/圆心半径/顶点/面积/文字内容/块名与属性/填充图案）及全部 XData。handle 必须来自工具返回值。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -169,7 +169,7 @@
     "type": "function",
     "function": {
       "name": "measure",
-      "description": "几何量算，两种用法任选其一：① 给 handles 数组，汇总这些实体的数量、总长度、总面积（只统计能算出该量的类型）；② 给 from / to 两个点，返回两点距离、dx/dy/dz 和方位角。用于回答『这段多长』『这两点距离多少』『总面积多少』。坐标按 WCS。批量统计面积优先用 get_entities_stats。",
+      "description": "量算几何：给 handles 汇总数量/总长度/总面积（只统计能算出该量的类型）；或给 from/to 两点，返回距离、dx/dy/dz 与方位角。坐标按 WCS。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -208,7 +208,7 @@
     "type": "function",
     "function": {
       "name": "list_raster_images",
-      "description": "列出当前图纸里插入的光栅图像（IMAGE / IMAGEATTACH）：handle、文件名、源文件路径、原始像素尺寸、插入点、旋转、缩放、是否被裁剪。只返回元数据，看不到图像内容。用户提到『图里的照片/扫描件/航拍图/插入的图片』时先调本工具拿到 handle，再用 show_raster_image 读取内容。",
+      "description": "列出图里插入的光栅图像（IMAGE/IMAGEATTACH）：handle、文件名、源路径、像素尺寸、插入点、旋转缩放、是否裁剪。只回元数据，看内容用 show_raster_image。",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -265,7 +265,7 @@
     "type": "function",
     "function": {
       "name": "read_file",
-      "description": "按路径读取本机文件。文本类（txt/md/csv/json/xml/ini/log/lsp/scr/dxf/py/js/cs/sql/html 等）返回内容字符串；xlsx/xlsm 会解析成制表符分隔的文本（支持多工作表，可指定 sheet）；图片（png/jpg/webp/gif/bmp）交给视觉模型。当前图纸所在目录默认允许；其他目录会弹窗让用户确认一次。相对路径按图纸目录解析。",
+      "description": "按路径读本机文件：文本返回内容，xlsx/xlsm 解析成制表符文本（可指定 sheet），图片交给视觉模型。图纸目录默认放行。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -295,7 +295,7 @@
     "type": "function",
     "function": {
       "name": "write_file",
-      "description": "把文本写入本机文件（UTF-8）。默认**只预览不落盘**：先不带 confirm 调一次，把 path、大小、首 200 字给用户看，用户明确同意后再带 confirm=true 调第二次。目标已存在时 mode 必须显式给 overwrite 或 append，否则拒绝；覆盖/追加还会再弹一次系统确认框。不能写二进制，不能删除或改名。",
+      "description": "把文本写入本机文件（UTF-8）。默认只预览不落盘。目标已存在时 mode 必须显式给 overwrite 或 append。不能写二进制，不能删除或改名。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -420,7 +420,7 @@
           },
           "linetype": {
             "type": "string",
-            "description": "set_linetype：线型名。可用中文别名：实线 / 虚线 / 点划线 / 双点划线 / 隐藏线 / 随层（=ByLayer，还原成跟随图层）；也可直接给标准名 CONTINUOUS / DASHED / CENTER / PHANTOM / HIDDEN；本图没有会自动从 acadiso.lin 加载"
+            "description": "线型名。中文别名：实线/虚线/点划线/双点划线/隐藏线/随层；或标准名 CONTINUOUS/DASHED/CENTER/PHANTOM/HIDDEN。本图没有会自动从 acadiso.lin 加载。"
           },
           "linetype_scale": {
             "type": "number",
@@ -452,7 +452,7 @@
           },
           "linetype": {
             "type": "string",
-            "description": "本批实体的默认线型，实体自己给了 linetype 时以实体为准。中文别名：实线 / 虚线 / 点划线 / 双点划线 / 隐藏线 / 随层；标准名 CONTINUOUS / DASHED / CENTER / PHANTOM / HIDDEN。不给则跟随图层（ByLayer）"
+            "description": "本批实体默认线型，实体自带 linetype 时以实体为准。中文别名：实线/虚线/点划线/双点划线/隐藏线/随层；或标准名 CONTINUOUS/DASHED/CENTER/PHANTOM/HIDDEN。"
           },
           "entities": {
             "type": "array",
@@ -572,7 +572,7 @@
     "type": "function",
     "function": {
       "name": "replace_text",
-      "description": "批量替换文字内容（TEXT / MTEXT / 块属性值）。范围二选一：给 handles；或给过滤条件（layer / type / text_contains / block_name / color / xdata_app / xdata_contains）。默认只做完全匹配（忽略首尾空白），substring=true 才做子串替换。安全约定：默认 dry_run=true 只预览命中数量与样例；确认无误后必须用 dry_run=false 且 confirm=true 才会真正写入。命中超过 2000 个实体会被拒绝，需缩小范围。",
+      "description": "批量替换文字（TEXT/MTEXT/块属性）。范围给 handles 或过滤条件；默认精确匹配，substring=true 才子串替换。命中超 2000 会拒绝。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -753,7 +753,7 @@
     "type": "function",
     "function": {
       "name": "new_drawing",
-      "description": "新建一张空白图纸并切为当前图。不传 template 就用 CAD 自身的默认模板（国内环境一般是毫米的 acadiso.dwt）；要直接落到某个路径就同时给 path。批量处理时这是入口，可从\"当前没有打开的图纸\"状态直接调用。这些图纸级操作由 CADAI_DOCOP（Session 命令）在命令上下文执行。安全约定：path 指向的文件已存在时会直接拒绝——新建等于用空白图覆盖原文件，要覆盖必须显式给 overwrite=true 且 confirm=true。",
+      "description": "新建空白图纸并切为当前图。不传 template 用 CAD 默认模板，给 path 则直接落到该路径。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -952,7 +952,7 @@
     "type": "function",
     "function": {
       "name": "check_drawing",
-      "description": "图纸自检（只读，不改任何东西）。检查项：空文字、零长度/退化几何、块引用丢失、代理对象、图层名合法性、图层开关/冻结/锁定状态下仍有实体、0 层承载实体、外部参照未解析、文字样式字体本机缺失、单位未定义。返回 ok 与 findings[]（每条含 code / severity / message / suggestion / detail）。改完图纸必须调一次，ok=true 才算收工；验收、批量体检、交接前也用它。",
+      "description": "图纸自检，只读不改图：空文字、退化几何、丢块、代理对象、图层异常、缺字体、单位未定义等。返回 ok 与 findings[]。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1005,7 +1005,7 @@
     "type": "function",
     "function": {
       "name": "apply_ops",
-      "description": "原子批修改：一次提交多个写操作，要么全成、要么全不写。所有 op 在同一个事务里执行，任一 op 报错或有对象失败就整批回滚并返回 failures[]；全部通过才提交，并返回人话版 plan[]。默认 dry_run=true：把所有 op 跑一遍再整批回滚，只回 plan 不改图；确认后传 dry_run=false + confirm=true 才真正提交。支持的 tool：replace_text / transform_entities / draw_entities / delete_entity / set_layer_state / set_style_font。批量改 5 处以上、或多步联动（改完归层再删）一律用它，不要逐个调工具。",
+      "description": "原子批：多个写操作在同一事务执行，任一失败整批回滚。默认 dry_run 只回 plan。可选 tool 见 ops[].tool。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1066,7 +1066,7 @@
     "type": "function",
     "function": {
       "name": "get_text_styles",
-      "description": "列出图纸里所有文字样式及其字体（主字体 FileName + 大字体 BigFontFileName）。天正图里字体的根源就在文字样式上——天正文字（TCH_TEXT / TCH_MTEXT）引用的正是这些样式，改样式它们的字体会跟着变。想回答『这张图用了哪些字体』『哪个样式配的是什么字体』就调它。",
+      "description": "列出所有文字样式及其主字体与大字体文件名。天正文字引用的正是这些样式，改样式它们的字体会跟着变。",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -1081,7 +1081,7 @@
     "type": "function",
     "function": {
       "name": "set_style_font",
-      "description": "改文字样式的字体。天正把字体锁住了——COM 写 FontFile 属性无效、SetFont() 无效、STYLE 命令被天正接管，只有本工具（进程内 ARX 直接改 TextStyleTableRecord）能改。典型用途：把天正专用字体（TGENG / GBENOR）换成本机可用的字体，解决换机后文字变问号。默认 dry_run 只回变更清单，确认后 dry_run=false + confirm=true 才落改；改完自动重生成视图。改之前先用 get_text_styles 看现状（它会标出 font_exists=false 的样式）。返回里 font_found=false 表示新字体本机没有，改完仍会是问号。",
+      "description": "改文字样式的字体。天正把字体锁死：COM 写 FontFile、SetFont()、STYLE 命令均无效，只有本工具能改。默认只预览。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1128,7 +1128,7 @@
     "type": "function",
     "function": {
       "name": "annotate_coordinate",
-      "description": "在图上批量标坐标（建筑/测量坐标），不需要人点选。三种来源任选其一：points 直接给坐标；handles+point_kinds 从对象几何取点（线的端点/中点、圆心、多段线顶点、块插入点、包围盒中心或四角）；grid_a+grid_b 拿两组线求交（典型用法：轴网交点——一组给横向轴线的图层，一组给纵向轴线的图层）。坐标值由本工具从几何精算，不要自己手算交点坐标再传 points，那样容易错且容易超出 max。style=survey 是测量坐标（X 东 Y 北），building 是建筑坐标（X 北 Y 东，与测量互换），single 一行 (x, y)，label 只编号不写坐标值。默认每个点画 圆点 + 引线 + 多行文字，layer 默认“坐标标注”，自动建层。",
+      "description": "批量标建筑/测量坐标，无需人点选。三种来源见参数，坐标由工具精算。默认画圆点+引线+多行文字并自建图层。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1159,7 +1159,7 @@
                 "bbox_corner"
               ]
             },
-            "description": "从 handles 取哪些点，默认 bbox_center。线支持 start/end/mid；圆和弧支持 center；多段线支持 vertex/start/end；文字和块支持 insert；任何实体都支持 bbox_center/bbox_corner。"
+            "description": "从 handles 取哪些点，默认 bbox_center。线 start/end/mid；圆弧 center；多段线 vertex/start/end；文字块 insert；任意实体 bbox_center/bbox_corner。"
           },
           "grid_a": {
             "type": "object",
@@ -1238,7 +1238,7 @@
     "type": "function",
     "function": {
       "name": "compute_points",
-      "description": "把『在哪里』算成一串精确坐标，然后直接把坐标当字符串喂给需要指定点的命令——点不必来自鼠标。AutoCAD 命令行本来就接收 \"x,y\"（绝对）和 \"@dx,dy\"（相对），画墙/布门窗/圈面积、原生的 LINE/CIRCLE/PLINE/打断两点，所有 getpoint 提示都能这样满足。四种来源任选其一：points 直接给坐标；handles+point_kinds 从对象几何取端点/中点/圆心/顶点/插入点/包围盒；grid_a+grid_b 两组线求交（轴网交点，最常用）；between 两点等分。可再整体平移 offset。返回 points 给 draw_entities / annotate_coordinate，返回 args_strings 可直接当命令行输入，deltas 是相对上一点的 @dx,dy。算出来的是几何位置；该不该放在那里（这算不算阳台、标注放哪侧、房间怎么分）属于设计意图，必须问用户，不要自己定。",
+      "description": "按来源算出精确坐标，返回 points / args_strings（可直接当命令行输入）/ deltas。四种来源与 point_kinds 见参数。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1269,7 +1269,7 @@
                 "bbox_corner"
               ]
             },
-            "description": "从 handles 取哪些点，默认 bbox_center。线支持 start/end/mid；圆和弧支持 center；多段线支持 vertex/start/end；文字和块支持 insert。"
+            "description": "从 handles 取哪些点，默认 bbox_center。线 start/end/mid；圆弧 center；多段线 vertex/start/end；文字块 insert。"
           },
           "grid_a": {
             "type": "object",
@@ -1281,7 +1281,7 @@
           },
           "between": {
             "type": "object",
-            "description": "两点等分：{\"from\":[x,y],\"to\":[x,y],\"divide\":5,\"include_ends\":true}。用于在已知两点之间布等间距点（柱、灯具、预埋件）。",
+            "description": "两点等分：{\"from\":[x,y],\"to\":[x,y],\"divide\":5,\"include_ends\":true}，用于在已知两点间布等间距点。",
             "properties": {
               "from": {
                 "type": "array",
@@ -1350,7 +1350,7 @@
     "type": "function",
     "function": {
       "name": "pick",
-      "description": "算不出位置时，直接让用户在图上点或框——调用后 CAD 里会弹出拾取提示并停下等用户操作。只用在 compute_points 确实算不出来的场合：用户说『这一片』『这几个』『从这里到这里』『你挑个合适的位置』这类只有他知道的判断。kind=point 让他点一个或多个点（点完回车结束）；kind=selection 让他点选或框选对象，返回 handles；kind=window 让他拉一个矩形范围（带橡皮筋预览），返回角点范围与框内对象。调用前先用一句话告诉用户要点什么，别让 CAD 无声卡在拾取状态。用户按 ESC 返回 cancelled，此时不要原样重试同一个提示。",
+      "description": "算不出位置时让用户在图上点或框：point 点、selection 框选对象、window 拉范围。返回点 / handles / 范围。",
       "parameters": {
         "type": "object",
         "properties": {
