@@ -283,6 +283,35 @@ namespace CadAi.Core
             return map.TryGetValue(tool, out schema) ? schema : null;
         }
 
+        /// <summary>
+        /// 列出 schema 完全不认识的键（含一层嵌套，写法如 <c>ops[0].arg</c>）。
+        ///
+        /// <para>
+        /// 只供直连通道做**软告警**，不进 <see cref="Inspect"/> 的拦截判据。
+        /// 两件事要分开看：<c>InspectUnknown</c> 硬拦的是"编辑距离够近、有把握是拼错"的键，
+        /// 因为手写 schema 可能漏写真实支持的参数，无差别拒收会误伤合法调用；
+        /// 但完全不提也不行 —— <c>undo</c> 传 <c>count</c>（正确是 <c>steps</c>）时，
+        /// 工具用默认值跑完还回"成功"，调用方永远不知道自己传的键被丢了。
+        /// </para>
+        /// <para>
+        /// 所以这里只回答"哪些键我不认识"，怎么处置交给调用方（见 UiServer 的 _ignored_args）。
+        /// </para>
+        /// </summary>
+        public static string[] UnknownKeys(string tool, JObject args)
+        {
+            if (args == null) return new string[0];
+
+            var schema = Schema(tool);
+            var properties = schema == null ? null : schema["properties"] as JObject;
+            if (properties == null) return new string[0];
+
+            var keys = new List<string>();
+            foreach (var key in WalkUnknown(args, properties, ""))
+                if (!keys.Contains(key)) keys.Add(key);
+
+            return keys.ToArray();
+        }
+
         private static Dictionary<string, JObject> Schemas()
         {
             if (_schemas != null) return _schemas;

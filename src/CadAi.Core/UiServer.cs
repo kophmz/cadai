@@ -199,10 +199,22 @@ namespace CadAi.Core
 
             var args = body["args"] as JObject ?? new JObject();
 
+            /* 参数体检：与面板对话（ChatSession 的 tool_calls 分支）走同一套判据。
+             *
+             * 旧实现把 args 原样转给工具，拼错的键名被工具静默忽略（默认值一掩盖，
+             * 返回值和正确调用一模一样）。走这条通道的恰恰是主代理 —— 一次静默就多烧一轮。
+             */
+            var verdict = ToolArgumentCheck.Inspect(name, args.ToString(Formatting.None));
+            if (!verdict.Ok)
+                return HttpResponse.Json(InvalidArgsJson(verdict));
+
+            var cleaned = verdict.Args ?? args;
+
             try
             {
-                var result = _host.Invoke(name, args);
+                var result = _host.Invoke(name, cleaned);
                 if (string.IsNullOrEmpty(result)) result = "{}";
+                result = WithIgnoredArgs(result, name, cleaned);
                 return new HttpResponse
                 {
                     ContentType = "application/json; charset=utf-8",
@@ -212,6 +224,47 @@ namespace CadAi.Core
             catch (Exception ex)
             {
                 return HttpResponse.Json("{\"error\":" + MiniHttpServer.EscapeJson(ex.Message) + "}");
+            }
+        }
+
+        /// <summary>体检不通过的返回，按工程统一错误协议给出。</summary>
+        private static string InvalidArgsJson(ToolArgumentCheck.Verdict v)
+        {
+            var o = new JObject
+            {
+                ["error"] = v.Problem,
+                ["code"] = "INVALID_ARGS",
+                ["suggestion"] = v.Suggestion
+            };
+            if (v.Detail != null) o["detail"] = v.Detail;
+            return o.ToString(Formatting.None);
+        }
+
+        /// <summary>
+        /// 给结果补 <c>_ignored_args</c>：schema 不认识、因而被工具当作没传的键。
+        ///
+        /// <para>
+        /// 只增字段，不动成功/失败语义 —— 现有外部脚本照旧能跑；
+        /// 但调用方能看见"我传的 count 被丢了"，不用靠猜。
+        /// 结果不是 JSON 对象（或解析失败）时原样返回，绝不因此把成功改成失败。
+        /// </para>
+        /// </summary>
+        private static string WithIgnoredArgs(string result, string tool, JObject args)
+        {
+            var ignored = ToolArgumentCheck.UnknownKeys(tool, args);
+            if (ignored.Length == 0) return result;
+
+            try
+            {
+                var obj = JObject.Parse(result);
+                var arr = new JArray();
+                foreach (var key in ignored) arr.Add(key);
+                obj["_ignored_args"] = arr;
+                return obj.ToString(Formatting.None);
+            }
+            catch
+            {
+                return result;
             }
         }
 

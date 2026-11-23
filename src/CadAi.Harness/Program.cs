@@ -357,6 +357,33 @@ namespace CadAi.Harness
             Check("嵌套合法字段不误报", keep.Ok, "args 是合法字段", ref fails);
 
             Console.WriteLine();
+            Console.WriteLine("未知键告警（UnknownKeys）：");
+
+            /* 这一组针对的是"编辑距离够远、拦不住，但确实被工具丢了"的键：
+             * undo 传 count（正确是 steps）时工具用默认值跑完还回成功，调用方永远不知道。
+             * 硬拦会误伤手写 schema 漏写的字段，所以只做告警（见 UiServer._ignored_args）。 */
+
+            var staleCount = ToolArgumentCheck.UnknownKeys("undo", JObject.Parse("{\"count\":1}"));
+            Check("被默认值掩盖的键要报", staleCount.Length == 1 && staleCount[0] == "count",
+                "undo 传 count，工具会当没传", ref fails);
+
+            var cleanUndo = ToolArgumentCheck.UnknownKeys("undo", JObject.Parse("{\"steps\":1}"));
+            Check("合法键不报", cleanUndo.Length == 0, "steps 是合法字段", ref fails);
+
+            var stalePoint = ToolArgumentCheck.UnknownKeys("draw_entities",
+                JObject.Parse("{\"entities\":[{\"kind\":\"line\",\"p1\":[0,0],\"p2\":[1,1]}]}"));
+            var stalePointText = string.Join(",", stalePoint);
+            Check("嵌套层的未知键要报", stalePoint.Length == 2
+                && stalePointText.IndexOf("entities[0].p1", StringComparison.Ordinal) >= 0
+                && stalePointText.IndexOf("entities[0].p2", StringComparison.Ordinal) >= 0,
+                "entities[0].p1 / p2 要能点名", ref fails);
+
+            var freeShape = ToolArgumentCheck.UnknownKeys("apply_ops",
+                JObject.Parse("{\"ops\":[{\"tool\":\"undo\",\"args\":{\"任意键\":1}}]}"));
+            Check("自由形状的 args 不误报", freeShape.Length == 0,
+                "ops[].args 没有字段定义，不该报", ref fails);
+
+            Console.WriteLine();
             Console.WriteLine("系统提示词（Prompts）：");
 
             var prompt = Prompts.Build("", "", "");
