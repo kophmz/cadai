@@ -5,7 +5,8 @@
 
 ## 先拿端口和令牌
 
-插件每次启动都会写 `%APPDATA%\CadAI\runtime.json`：
+插件每次启动都会写 `<包根>\users\runtime.json`（包根 = `release\CADAI\` 下实际加载的那个包；
+`%APPDATA%\CadAI` 是旧位置，**已废弃**，别再往那里找）：
 
 ```json
 {
@@ -54,6 +55,30 @@ hits = cad.find(layer="植被")["data"]
 | `cadbatch.py` | accoreconsole 无头批处理，一张图一个进程 | 只读导出 |
 | `audit_report.py` | 读 `*.cadai.json` 出体检报告 | 纯离线 |
 | `cadfix.py` | 无头批量修复（只在副本上动） | 改副本 |
+| `routing_bench.py` | 改 `tools.json` 后测"模型选错工具"有没有变多 | 不碰图纸（只调 LLM） |
+
+### 改完 tools.json 描述，先跑路由回归
+
+工具描述是模型唯一的说明书，删短会省 token、但也可能让它分不清相邻工具。
+改完用这个量化，别凭感觉：
+
+```bash
+python tools/routing_bench.py run                        # 工作区 vs HEAD
+python tools/routing_bench.py run --baseline 954ae63     # 对比更早的版本
+python tools/routing_bench.py run --rounds 6             # 样本少就加轮次
+python tools/routing_bench.py report _tmp/routing/<时间戳>/result.json
+```
+
+做法：60 条真实话术，每条允许模型最多 6 跳工具调用（mock 结果回填让它继续），
+调到期望工具即算命中。system prompt 从 `Prompts.cs` 抽字面量复刻、user 消息补 `[当前图纸]` 快照，
+**两边只差 schema**。
+
+判读只看一件事：*被改动的工具* 和 *没被改动的对照组*，跌幅是否一致。
+两组同幅下跌＝整批漂移（噪声），不是改动造成的。模型同一句话问两次本身就有约 20% 会翻盘，
+所以差异小于 5pt 基本说明不了问题，别据此回滚。
+
+> 2026-11-23 实测 P1 压缩（schema 10,252→8,506 token）：A 69.2% / B 68.3%，
+> 压缩组 −0.9pt、对照组 −0.8pt，McNemar p=1.000 → 无退化，保留压缩。
 
 跑回归务必用**废弃实例**：
 
