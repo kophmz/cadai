@@ -1,0 +1,183 @@
+﻿CadAI 插件 手工安装与固化加载步骤
+================================================
+
+适用：AutoCAD 2015 ~ 2027（x64）
+目标：装一次，以后每次打开 CAD 自动加载，不用再敲 NETLOAD
+
+
+一、准备工作（只做一次）
+------------------------------------------------
+1. 确认 .NET 运行库
+   - net472-acad2015-2024\ 目录（AutoCAD 2015~2024）：需要 .NET Framework 4.7.2 或更高
+     Win10/11 自带 4.8，通常不用装；Win7 需自行装 4.8。
+   - net8-acad2025-2027\ 目录（AutoCAD 2025~2027）：需要 .NET 8 Desktop Runtime (x64)
+     下载 https://dotnet.microsoft.com/download/dotnet/8.0
+     注意是 Desktop Runtime 的 x64 版，不是 .NET Runtime，也不是 SDK。
+
+2. 确认 WebView2 Runtime 已安装
+   没有的话，面板会是白板（可用 AIWEB 降级到系统浏览器）
+   下载：微软官网搜 "WebView2 Runtime"
+
+3. 把整个 CADAI 文件夹放到固定位置，例如 D:\CadAI
+   里面应该是这样：
+   D:\CadAI\PackageContents.xml
+   D:\CadAI\net472-acad2015-2024\CadAi.Acad.dll      ← 2015 ~ 2024 用这个
+   D:\CadAI\net8-acad2025-2027\CadAi.Acad.dll        ← 2025 ~ 2027 用这个
+   D:\CadAI\users\                                    ← 数据根（配置/skill/记忆）
+
+   只有两个版本目录，不是每一年一个。原因见第六节。
+   两个包都是 x64，32 位 AutoCAD 加载不了。
+
+   注意 users\ 这一项：只要它存在，插件就把 config.json、memory.md、
+   skills\ 全写在这个文件夹里，不碰 C 盘。整个 CADAI 目录是自包含的，
+   换机器拷走就能用（前提是别把 users\ 删了）。
+   这个目录一旦不在原位，配置就找不到，等于回到出厂状态。
+
+4. 把 D:\CadAI 加入受信任位置（否则 NETLOAD 会被拦截）
+   AutoCAD 命令行：OPTIONS
+   -> 文件 -> 受信任的位置 -> 添加 -> D:/CadAI
+   （只做一次，会存在当前用户配置里）
+
+
+二、方式零：临时 NETLOAD（最快，重启即失效）
+------------------------------------------------
+适合先试一下能不能用，不适合日常。
+
+1. 启动对应版本的 AutoCAD，按年份选目录：
+   2015 ~ 2024  →  net472-acad2015-2024\CadAi.Acad.dll
+   2025 ~ 2027  →  net8-acad2025-2027\CadAi.Acad.dll
+
+   选错的表现：
+   - 用 net472 在 2025+ 上加载：提示"无法加载程序集"
+   - 用 net8 在 2024 及更早加载：同样"无法加载程序集"（.NET 版本不对）
+
+2. 命令行输入：
+   NETLOAD
+   然后选上面那个 dll。
+
+   也可以用脚本一次到位（把路径换成你的实际位置）：
+     (command "_.NETLOAD" "D:/CadAI/net472/CadAi.Acad.dll")
+
+3. 命令行出现下面这行才算成功：
+   [CadAI] 已加载 v1.0.0.0 (build MM-dd HH:mm)，服务地址 http://127.0.0.1:xxxxx/chat.html
+
+   记下括号里的构建时间，它对应用的是哪一次构建，排查时非常有用。
+
+4. 输入 AICHAT 唤起面板（停靠在右侧，可拖成浮动）。
+
+
+三、方式一：自动加载（推荐，一次配置以后都自动加载）
+------------------------------------------------
+双击运行 install-autoload.bat。
+
+它会把整个包复制到：
+    %APPDATA%\Autodesk\ApplicationPlugins\CadAI.bundle
+
+然后重启 AutoCAD 即可，不需要再 NETLOAD。
+之后每次启动 CAD 都会自动加载，并按 PackageContents.xml 里的区间自动选目录：
+    2015 ~ 2024  →  ./net472-acad2015-2024/
+    2025 ~ 2027  →  ./net8-acad2025-2027/
+TRUSTEDPATHS 也不需要配置（ApplicationPlugins 目录默认受信任）。
+
+装完可以双击 check-install.bat 自检，它会逐项检查：
+    [1] AutoCAD 进程是否在跑（安装/卸载时必须在退出状态）
+    [2] bundle 文件与两个版本目录的 dll 时间、大小
+    [3] .NET 8 Desktop Runtime
+    [4] WebView2 Runtime
+    [5] 启动后该看到的命令行输出
+
+
+四、方式二：acaddoc.lsp（不装 bundle，但要固定加载）
+------------------------------------------------
+在 CAD 的启动 LISP 里加一行 NETLOAD，每次打开图纸时加载。
+
+1. 找到对应版本的 Support 目录（R 号见第七节），例如 2024：
+     %APPDATA%\Autodesk\AutoCAD 2024\R24.3\chs\Support\acaddoc.lsp
+
+2. 加入（路径换成你的实际位置，版本按年份选 net472-acad2015-2024 或 net8-acad2025-2027）：
+     (command "_.NETLOAD" "D:/CadAI/net472/CadAi.Acad.dll")
+
+3. 重启 CAD。
+   注意：acaddoc.lsp 是"每打开一张图"触发一次，重复 NETLOAD 是无害的
+   （插件用会话变量防重复加载），但会让启动稍慢。
+
+
+五、装完先做这三件事
+------------------------------------------------
+1. AISTATUS      → 应该显示服务地址
+2. AIDIAG        → 看 WebView2 版本、缓存路径、最近一次错误
+3. 问一句"这张图里有什么" → 能返回真实的实体数和图层，说明读链路通了
+
+
+六、关于"一个版本目录盖十年"
+------------------------------------------------
+net472-acad2015-2024\ 里只有一份二进制，却声明覆盖 2015 ~ 2024。这不是猜的，依据是：
+
+AutoCAD 的 acdbmgd / acmgd / accoremgd / AcWindows 都是非强名称程序集。
+.NET 在绑定程序集引用时，对非强名称程序集只按文件名匹配，不校验版本号。
+所以用 AutoCAD 2015 的 API 编译出来的 DLL，在 acdbmgd 24.3 的 2024 里
+照样能绑上并运行 —— 前提是它没有用到 2015 之后才新增的 API。
+
+反过来不成立：
+- 用新版 API 编、跑老宿主 → 会报 MissingMethodException；
+- net8-acad2025-2027\ 是 .NET 8 程序集，.NET Framework 的 2020~2024 根本加载不了。
+
+万一某个版本的 CAD 上真的报了 MissingMethodException，说明这条命令路径
+碰到了那一版没有的 API。把构建时间 + CAD 版本 + 报错贴给开发，改用
+按年份单独编译的包即可（构建脚本支持 -p:AcadDir 指向具体版本）。
+
+
+七、版本号（R 号）对照
+------------------------------------------------
+  2015 R20.0   2016 R20.1   2017 R21.0   2018 R22.0
+  2019 R23.0   2020 R23.1   2021 R24.0   2022 R24.1
+  2023 R24.2   2024 R24.3   2025 R25.0   2026 R25.1
+  2027 R26.0
+
+找 Support 目录、看 PackageContents.xml 里的 SeriesMin/SeriesMax 都用这个号。
+
+
+八、常见问题
+------------------------------------------------
+1. 输入 AICHAT 提示"未知命令"
+   -> DLL 根本没加载。检查：
+      · 路径是否写错（用正斜杠或双反斜杠）
+      · 目录是否在受信任位置
+      · 版本目录是否选对（2015~2024 用 net472，2025+ 用 core）
+
+2. 提示"无法加载 ... 程序集"
+   -> 版本目录选错，或 .NET 运行库缺失。
+      net8-acad2025-2027\ 需要 .NET 8 Desktop Runtime (x64)；
+      net472-acad2015-2024\ 需要 .NET Framework 4.7.2+（Win10/11 自带 4.8）。
+
+3. 面板是白板
+   -> 先 AIDIAG 看最近错误；仍不行就：
+      关闭 CAD，删除 %LOCALAPPDATA%\CadAI\WebView2，再重开。
+      急用可以先输入 AIWEB，改用系统浏览器打开同一个会话。
+
+4. 换机后文字全变问号
+   -> 字体缺失，不是插件问题。让 AI 跑 check_drawing，会列出
+      FONT_MISSING 的具体样式；再用 set_style_font 换成这台机器有的字体
+      （天正锁住的字体也能改，因为它直接改文字样式表记录）。
+
+5. 装完发现行为没变
+   -> CAD 不会卸载已加载的程序集，必须完全退出再启动；
+      另外对照命令行打印的构建时间与 check-install.bat 列出的 dll 时间是否一致。
+
+
+九、卸载
+------------------------------------------------
+1. 命令行输入 AISTOP 停服务，退出 AutoCAD。
+2. 运行 uninstall-autoload.bat（或手工删除 CadAI.bundle 目录）。
+3. 删除 CADAI 文件夹。
+4. 其余残留（都不是用户数据，删了会自动重建）：
+      %LOCALAPPDATA%\CadAI\       （WebView2 缓存 + 发现用的 runtime.json）
+      %APPDATA%\CadAI\            （旧版本遗留，本版本已不使用）
+   配置、Key、skills、长期记忆都在包内 users\ 里，跟着第 3 步一起没了。
+   想留着换机器用：第 3 步之前把 users\ 整个拷出来，新包放回同名位置即可。
+5. 从 TRUSTEDPATHS 中移除对应路径。
+   本版本已不含源泉（yqarch）相关功能。旧包装过的机器，CAD 支持文件搜索路径
+   里可能还留着一条 yqarch 的死路径，不影响使用；想清掉就在
+   OPTIONS → 文件 → 支持文件搜索路径里手动删。
+
+本程序不写注册表，不修改 AutoCAD 安装目录。

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ApplicationPackage SchemaVersion="1.0" AppVersion="1.0.0"
+                  ProductCode="{8E1C2A4B-7F3D-4B6E-9C1A-5D2E8F0A7B31}"
+                  Name="CadAi"
+                  Description="AutoCAD AI 助手"
+                  Author="CadAi">
+
+  <CompanyDetails Name="CadAi" />
+
+  <!-- AutoCAD 2020（R23.1） -->
+  <Components Description="AutoCAD 2020">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R23.1" SeriesMax="R23.1" />
+    <ComponentEntry AppName="CadAi" Version="1.0.0"
+                    ModuleName="./2020/CadAi.Acad.dll"
+                    AppDescription="AutoCAD AI 助手 (2020)"
+                    LoadOnAutoCADStartup="True"
+                    LoadOnCommandInvocation="False" />
+  </Components>
+
+  <!-- AutoCAD 2024（R24.3）。注意：2021~2023 的程序集版本是 24.0~24.2，
+       与 24.3 不兼容，不能共用这个目录 -->
+  <Components Description="AutoCAD 2024">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R24.3" SeriesMax="R24.3" />
+    <ComponentEntry AppName="CadAi" Version="1.0.0"
+                    ModuleName="./2024/CadAi.Acad.dll"
+                    AppDescription="AutoCAD AI 助手 (2024)"
+                    LoadOnAutoCADStartup="True"
+                    LoadOnCommandInvocation="False" />
+  </Components>
+
+  <!-- AutoCAD 2026（R25.1） -->
+  <Components Description="AutoCAD 2026">
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.1" SeriesMax="R25.1" />
+    <ComponentEntry AppName="CadAi" Version="1.0.0"
+                    ModuleName="./2026/CadAi.Acad.dll"
+                    AppDescription="AutoCAD AI 助手 (2026)"
+                    LoadOnAutoCADStartup="True"
+                    LoadOnCommandInvocation="False" />
+  </Components>
+
+</ApplicationPackage>

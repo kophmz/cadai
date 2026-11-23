@@ -1,0 +1,114 @@
+using System;
+using System.Collections.Concurrent;
+using System.Threading;
+using System.Threading.Tasks;
+using AcApp = Autodesk.AutoCAD.ApplicationServices.Application;
+
+namespace CadAi.Acad
+{
+    /// <summary>
+    /// AutoCAD 的数据库 API 只能在主线程、并且持文档锁访问。
+    /// HTTP 请求线程不能直接调用，所以统一把委托塞进队列，
+    /// 由 Application.Idle（主线程消息循环空闲时）取出来执行，
+    /// 调用方通过 TaskCompletionSource 拿结果。
+    ///
+    /// 这是整个插件最容易翻车的地方，别绕过它直接调 API。
+    /// </summary>
+    internal static class CadDispatcher
+    {
+        /// <summary>
+        /// 队列条目。比裸 Action 多包一层，是为了带上"调用方已经放弃"的标记 ——
+        /// 超时之后如果队列里只剩一个 Action，谁也无法知道它还要不要执行，
+        /// 于是它照样跑，写操作就落盘了，而调用方拿到的是"失败"。
+        /// </summary>
+        private sealed class Item
+        {
+            public Action Work;
+
+            /// <summary>调用方已超时放弃。出队时看到它就跳过，不再碰图。</summary>
+            public volatile bool Cancelled;
+        }
+
+        private static readonly ConcurrentQueue<Item> Queue = new ConcurrentQueue<Item>();
+        private static int _initialized;
+
+        /// <summary>
+        /// 文档结构变更（新建/打开/关闭）之后必须让出一轮 Idle。
+        ///
+        /// 踩过的坑：同一轮 Idle 里"关掉一张图"紧接着"读 MdiActiveDocument"，
+        /// 会卡死在 CAD 原生层 —— 关图后文档集合正在重建，此时再取当前文档要等消息泵，
+        /// 而我们正占着这个消息泵，于是双方互等。日志表现为关图那条之后就再无输出，
+        /// 界面上也没有任何对话框。所以这类操作做完就把本轮 Idle 结束掉。
+        /// </summary>
+        private static volatile bool _settle;
+
+        /// <summary>主线程 id。供"必须在主线程调、但又不能排进 Idle 等自己"的场景判断。</summary>
+        private static int _mainThreadId;
+
+        public static bool IsMainThread
+        {
+            get { return _mainThreadId != 0 && Environment.CurrentManagedThreadId == _mainThreadId; }
+        }
+
+        public static void RequireSettle() { _settle = true; }
+
+        public static void Initialize()
+        {
+            if (Interlocked.Exchange(ref _initialized, 1) == 1) return;
+            _mainThreadId = Environment.CurrentManagedThreadId;
+            AcApp.Idle += OnIdle;
+        }
+
+        private static void OnIdle(object sender, EventArgs e)
+        {
+            Item item;
+            var budget = 0;
+            // 单次 Idle 最多跑 16 个任务，避免长时间占着消息循环造成界面卡顿
+            while (budget++ < 16 && Queue.TryDequeue(out item))
+            {
+                // 调用方已经超时走了。这里跳过，不然写操作会在"报失败"之后悄悄落盘。
+                // 注意：判断与 Work() 之间仍有微秒级窗口，Cancelled 在那一瞬被置位时任务仍会执行 ——
+                // 这个窗口无法消除（不能拿锁把整个主线程消息循环卡住），但它是微秒级，
+                // 而缺陷原本是"必然执行"，改后是"理论上极小概率执行"。
+                if (item.Cancelled) continue;
+
+                try { item.Work(); }
+                catch { /* 异常已经通过 TaskCompletionSource 传给调用方 */ }
+
+                if (_settle)
+                {
+                    _settle = false;
+                    break;
+                }
+            }
+        }
+
+        public static T Run<T>(Func<T> fn, int timeoutMs = 120000)
+        {
+            var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var item = new Item();
+            item.Work = () =>
+            {
+                try { tcs.TrySetResult(fn()); }
+                catch (Exception ex) { tcs.TrySetException(ex); }
+            };
+            Queue.Enqueue(item);
+
+            if (!tcs.Task.Wait(timeoutMs))
+            {
+                // 先标记放弃，再抛。顺序反了（先抛后标记）在极端调度下会漏掉这个标记。
+                item.Cancelled = true;
+                throw new TimeoutException(
+                    "CAD 主线程 " + timeoutMs + "ms 内无响应（可能正被模态对话框或长命令占用）。"
+                    + "如果刚才那条是写操作，它可能已经执行完毕、只是结果没能返回 —— "
+                    + "重试前请先用 check_drawing 或 get_drawing_info 确认现状，不要盲目重试。");
+            }
+
+            try { return tcs.Task.GetAwaiter().GetResult(); }
+            catch (AggregateException ae)
+            {
+                throw ae.InnerException ?? ae;
+            }
+        }
+    }
+}

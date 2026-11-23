@@ -1,0 +1,1426 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "get_drawing_info",
+      "description": "获取当前图纸的概览：文件名、单位、实体总数、各类实体数量、图层列表（含颜色/开关/冻结/锁定）、块定义列表、当前选择集大小。任何任务开始前若不确定图纸内容，先调用本工具。",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "x-cadai": {
+        "title": "读取图纸信息"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_layouts",
+      "description": "读取图纸里所有布局(PaperSpace/Layout)及其视口(Viewport)的真实参数。回答『有几个布局』『布局名是什么』『视口在哪、多大、比例多少、有没有转正、锁没锁』『出图为什么偏了/空白』必须用它，模型空间里看不到这些。返回每个布局：名称、TabOrder、纸面尺寸(mm)、实体计数、视口数；每个视口：handle、number(1=图纸空间本身)、center(图纸坐标)、width/height(mm)、custom_scale、twist_deg、view_center/view_target(模型坐标)、view_height、locked、on。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "layout": {
+            "type": "string",
+            "description": "只看指定布局名（不传=全部）。名字要和布局标签页完全一致。"
+          },
+          "include_viewports": {
+            "type": "boolean",
+            "description": "是否列出每个视口的详细参数，默认 true。只想知道布局名时传 false 更快。"
+          },
+          "skip_empty": {
+            "type": "boolean",
+            "description": "只看有浮动视口的布局，默认 false。"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "读取布局"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_selected_entities",
+      "description": "获取用户在 AutoCAD 中『当前已选中』的实体列表（handle/type/layer/color/extents）。当用户说『这些』『选中的』『我框的』时，必须第一时间调用本工具，绝不臆造 handle。",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "x-cadai": {
+        "title": "读取当前选择集"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "find_entities",
+      "description": "按条件搜索模型空间实体，返回 handle 列表及外包围盒。所有过滤条件为 AND 关系，全部可选。业务属性存在 XData 里（如 SOUTH/VegType/CASS 编码），请用 xdata_app + xdata_contains 搜索，不要遍历。返回结果可能被截断（truncated=true），此时应加更严格的条件而不是提高 limit。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "layer": {
+            "type": "string",
+            "description": "图层名，精确匹配（不区分大小写）"
+          },
+          "type": {
+            "type": "string",
+            "description": "实体类型片段（不区分大小写的子串），如 Line / Text / Polyline / Hatch / Insert"
+          },
+          "color": {
+            "type": "integer",
+            "description": "实体自身 ACI 颜色索引；256 表示 ByLayer"
+          },
+          "text_contains": {
+            "type": "string",
+            "description": "文字/MText 内容或块属性值中包含的子串"
+          },
+          "block_name": {
+            "type": "string",
+            "description": "块名子串"
+          },
+          "xdata_app": {
+            "type": "string",
+            "description": "已注册的 XData 应用名，精确匹配，如 SOUTH / VegType / Height"
+          },
+          "xdata_contains": {
+            "type": "string",
+            "description": "该 XData 应用下值里包含的子串（不区分大小写）"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "最多返回条数，默认 50，上限 200"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "搜索实体"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "query_entity",
+      "description": "按 handle 查询单个实体的完整属性与几何（线端点/长度，圆或弧的圆心半径，多段线顶点/长度/面积，文字内容，块名/插入点/缩放/属性，填充图案/面积）以及全部 XData 业务属性。handle 必须来自 get_selected_entities 或 find_entities 的返回值。禁止在批量统计场景逐个调用本工具。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "实体 handle（十六进制字符串）"
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      },
+      "x-cadai": {
+        "title": "查询实体"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_entities_stats",
+      "description": "对模型空间实体做一次性聚合统计：按类型的数量、面积总和/平均/最大/最小；当只给 xdata_app 时，额外返回『按该属性值分组』的数量与面积明细。用于回答『总共多少面积』『每种类型多少个』『按编码统计面积』这类问题。绝对不要用 query_entity 循环来实现统计。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "layer": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "color": {
+            "type": "integer"
+          },
+          "text_contains": {
+            "type": "string"
+          },
+          "block_name": {
+            "type": "string"
+          },
+          "xdata_app": {
+            "type": "string",
+            "description": "只给本参数即可获得按属性值分组的明细"
+          },
+          "xdata_contains": {
+            "type": "string"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "统计实体"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "measure",
+      "description": "几何量算，两种用法任选其一：① 给 handles 数组，汇总这些实体的数量、总长度、总面积（只统计能算出该量的类型）；② 给 from / to 两个点，返回两点距离、dx/dy/dz 和方位角。用于回答『这段多长』『这两点距离多少』『总面积多少』。坐标按 WCS。批量统计面积优先用 get_entities_stats。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "handles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "要汇总的实体 handle 数组"
+          },
+          "from": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "description": "起点 [x,y] 或 [x,y,z]"
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "description": "终点 [x,y] 或 [x,y,z]"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "量算几何"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "list_raster_images",
+      "description": "列出当前图纸里插入的光栅图像（IMAGE / IMAGEATTACH）：handle、文件名、源文件路径、原始像素尺寸、插入点、旋转、缩放、是否被裁剪。只返回元数据，看不到图像内容。用户提到『图里的照片/扫描件/航拍图/插入的图片』时先调本工具拿到 handle，再用 show_raster_image 读取内容。",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "x-cadai": {
+        "title": "列出光栅图"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "show_raster_image",
+      "description": "读取指定光栅图像的像素并交给视觉模型，从而看清图片里的文字、图形、颜色。一次只传一个 handle，单轮最多 3 张，大图会自动压到长边 1600 像素。不能用于 PDF 底图、OLE 对象或已丢失源文件的嵌入图。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "光栅图像的 handle，必须来自 list_raster_images"
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      },
+      "x-cadai": {
+        "title": "查看光栅图"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "capture_view",
+      "description": "把当前视图虚拟打印成 PNG 交给视觉模型，相当于『给图纸截图』。适用：看整体版式、核对标注、识别嵌入或源文件缺失的光栅图、检查出图效果。只截当前视口范围——要看别的位置先调 zoom_to。耗时 1~3 秒，一张约 1000 token。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "max_size": {
+            "type": "integer",
+            "description": "输出长边像素，默认 1600，范围 600~2400。文字小的时候可以调大，但 token 随之增加"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "截取当前视图"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "read_file",
+      "description": "按路径读取本机文件。文本类（txt/md/csv/json/xml/ini/log/lsp/scr/dxf/py/js/cs/sql/html 等）返回内容字符串；xlsx/xlsm 会解析成制表符分隔的文本（支持多工作表，可指定 sheet）；图片（png/jpg/webp/gif/bmp）交给视觉模型。当前图纸所在目录默认允许；其他目录会弹窗让用户确认一次。相对路径按图纸目录解析。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "文件绝对路径，或相对图纸目录的路径"
+          },
+          "max_chars": {
+            "type": "integer",
+            "description": "最多返回多少字符，默认 60000，上限 200000"
+          },
+          "sheet": {
+            "type": "string",
+            "description": "仅 xlsx 用：工作表名（支持部分匹配），省略则读前面若干个表"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "x-cadai": {
+        "title": "读取文件"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "write_file",
+      "description": "把文本写入本机文件（UTF-8）。默认**只预览不落盘**：先不带 confirm 调一次，把 path、大小、首 200 字给用户看，用户明确同意后再带 confirm=true 调第二次。目标已存在时 mode 必须显式给 overwrite 或 append，否则拒绝；覆盖/追加还会再弹一次系统确认框。不能写二进制，不能删除或改名。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "文件绝对路径，或相对图纸目录的路径。父目录不存在会自动创建"
+          },
+          "content": {
+            "type": "string",
+            "description": "要写入的完整文本"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "create",
+              "overwrite",
+              "append"
+            ],
+            "description": "create=只能新建；overwrite=覆盖；append=追加。默认 create"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "true 才真正写盘。默认 false，只返回预览"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ]
+      },
+      "x-cadai": {
+        "title": "写入文件",
+        "previewTitle": "写入文件（预览）",
+        "previewWhen": "no_confirm",
+        "confirmGated": true
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "list_files",
+      "description": "列出目录下的文件和子目录（默认当前图纸目录）。用户说『看看这个文件夹里有什么』时用；拿到文件名后再用 read_file 读具体文件。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "目录绝对路径，省略则用图纸所在目录"
+          },
+          "pattern": {
+            "type": "string",
+            "description": "文件名通配符，如 *.csv，默认 *"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "列出目录"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "transform_entities",
+      "description": "对一批实体执行几何变换或属性修改（移动/复制/旋转/缩放/改图层/改颜色/改线型）。一个 handles 数组 + 一个 op 为一次调用，同批实体应用同一操作。handle 必须来自查询结果。copy 会把新实体的 handle 放在 new_handles 里返回。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "handles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "目标实体 handle 数组"
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "move",
+              "copy",
+              "rotate",
+              "scale",
+              "set_layer",
+              "set_color",
+              "set_linetype"
+            ],
+            "description": "操作类型"
+          },
+          "base_point": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "description": "move/copy：基点；rotate/scale：旋转或缩放中心"
+          },
+          "target_point": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "description": "move/copy：目标点（与 base_point 组成位移向量）"
+          },
+          "angle_deg": {
+            "type": "number",
+            "description": "rotate：逆时针角度（度）"
+          },
+          "scale_factor": {
+            "type": "number",
+            "description": "scale：比例因子，必须大于 0"
+          },
+          "layer": {
+            "type": "string",
+            "description": "set_layer：目标图层名（不存在则自动创建）"
+          },
+          "color": {
+            "type": "integer",
+            "description": "set_color：ACI 颜色索引 0-256"
+          },
+          "linetype": {
+            "type": "string",
+            "description": "set_linetype：线型名。可用中文别名：实线 / 虚线 / 点划线 / 双点划线 / 隐藏线 / 随层（=ByLayer，还原成跟随图层）；也可直接给标准名 CONTINUOUS / DASHED / CENTER / PHANTOM / HIDDEN；本图没有会自动从 acadiso.lin 加载"
+          },
+          "linetype_scale": {
+            "type": "number",
+            "description": "set_linetype：线型比例（替代图元的 LTSCALE 单值），必须大于 0。图案太密看不出虚线时用它放大，1:100 出图常用 50~100"
+          }
+        },
+        "required": [
+          "handles",
+          "op"
+        ]
+      },
+      "x-cadai": {
+        "title": "变换实体",
+        "mutating": true
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "draw_entities",
+      "description": "按数组批量绘制几何/文字/表格。一次调用可绘制多个实体，减少往返。坐标系为 WCS 世界坐标（未设置 UCS 时与 UCS 一致）。每个实体可单独指定线型和线型比例（如虚线、点划线）。表格 rows 为二维字符串数组，首行视为表头。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "layer": {
+            "type": "string",
+            "description": "目标图层，不存在则创建；默认 0"
+          },
+          "linetype": {
+            "type": "string",
+            "description": "本批实体的默认线型，实体自己给了 linetype 时以实体为准。中文别名：实线 / 虚线 / 点划线 / 双点划线 / 隐藏线 / 随层；标准名 CONTINUOUS / DASHED / CENTER / PHANTOM / HIDDEN。不给则跟随图层（ByLayer）"
+          },
+          "entities": {
+            "type": "array",
+            "description": "要绘制的实体数组",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "line",
+                    "polyline",
+                    "circle",
+                    "arc",
+                    "text",
+                    "mtext",
+                    "point",
+                    "table"
+                  ]
+                },
+                "points": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "description": "line: 2 点；polyline: N 点；circle/arc/text: 第 1 点为圆心或插入点"
+                },
+                "closed": {
+                  "type": "boolean",
+                  "description": "polyline 是否闭合"
+                },
+                "radius": {
+                  "type": "number",
+                  "description": "circle/arc 半径"
+                },
+                "start_angle_deg": {
+                  "type": "number",
+                  "description": "arc 起始角（度）"
+                },
+                "end_angle_deg": {
+                  "type": "number",
+                  "description": "arc 终止角（度）"
+                },
+                "text": {
+                  "type": "string",
+                  "description": "text/mtext 内容"
+                },
+                "position": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "文字插入点"
+                },
+                "height": {
+                  "type": "number",
+                  "description": "文字高度，默认 2.5"
+                },
+                "rotation_deg": {
+                  "type": "number",
+                  "description": "文字旋转角"
+                },
+                "color": {
+                  "type": "integer",
+                  "description": "ACI 颜色索引"
+                },
+                "linetype": {
+                  "type": "string",
+                  "description": "本实体线型，覆盖工具级默认。中文别名：实线 / 虚线 / 点划线 / 双点划线 / 隐藏线 / 随层；或标准名 CONTINUOUS / DASHED / CENTER / PHANTOM / HIDDEN"
+                },
+                "linetype_scale": {
+                  "type": "number",
+                  "description": "本实体线型比例，必须大于 0。线型图案太密（看着像实线）时放大：1:100 出图常用 50~100"
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "description": "table：二维字符串数组"
+                },
+                "column_widths": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "table 列宽"
+                },
+                "row_height": {
+                  "type": "number",
+                  "description": "table 行高，默认 8"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            }
+          }
+        },
+        "required": [
+          "entities"
+        ]
+      },
+      "x-cadai": {
+        "title": "绘制实体",
+        "mutating": true
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "replace_text",
+      "description": "批量替换文字内容（TEXT / MTEXT / 块属性值）。范围二选一：给 handles；或给过滤条件（layer / type / text_contains / block_name / color / xdata_app / xdata_contains）。默认只做完全匹配（忽略首尾空白），substring=true 才做子串替换。安全约定：默认 dry_run=true 只预览命中数量与样例；确认无误后必须用 dry_run=false 且 confirm=true 才会真正写入。命中超过 2000 个实体会被拒绝，需缩小范围。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "find": {
+            "type": "string",
+            "description": "要查找的文字"
+          },
+          "replace": {
+            "type": "string",
+            "description": "替换成什么，允许空字符串（等于删除这段文字）"
+          },
+          "handles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "限定在这些实体里替换"
+          },
+          "layer": {
+            "type": "string",
+            "description": "按图层过滤"
+          },
+          "type": {
+            "type": "string",
+            "description": "按类型过滤，如 Text / MText / Insert"
+          },
+          "text_contains": {
+            "type": "string",
+            "description": "只处理内容里包含该子串的实体"
+          },
+          "block_name": {
+            "type": "string",
+            "description": "按块名过滤"
+          },
+          "color": {
+            "type": "integer",
+            "description": "只处理该 ACI 颜色号的对象（1=红）"
+          },
+          "xdata_app": {
+            "type": "string",
+            "description": "只处理带该扩展数据应用名的对象"
+          },
+          "xdata_contains": {
+            "type": "string",
+            "description": "扩展数据里包含该子串"
+          },
+          "substring": {
+            "type": "boolean",
+            "description": "true 做子串替换；默认 false 仅完全匹配"
+          },
+          "match_case": {
+            "type": "boolean",
+            "description": "true 区分大小写；默认 false"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "默认 true，只返回预览不改图"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "dry_run=false 时必须为 true，表示用户已同意修改"
+          }
+        },
+        "required": [
+          "find"
+        ]
+      },
+      "x-cadai": {
+        "title": "替换文字",
+        "previewTitle": "预演替换",
+        "previewWhen": "dry_run",
+        "mutating": true,
+        "confirmGated": true,
+        "defaultDryRun": true
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "delete_entity",
+      "description": "删除指定 handle 的实体。危险操作（DESTRUCTIVE）：只有在用户明确表达了删除意图并且 confirm=true 时才调用；不确定时必须先向用户确认，不要自作主张。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "handles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "用户已明确同意删除时必须为 true"
+          }
+        },
+        "required": [
+          "handles",
+          "confirm"
+        ]
+      },
+      "x-cadai": {
+        "title": "删除实体",
+        "mutating": true,
+        "confirmGated": true
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "undo",
+      "description": "撤销最近 N 步修改（CAD 原生 UNDO）。当用户说『撤销』『回退』『刚才弄错了』或你自己发现批量修改有误时调用。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "撤销步数，默认 1"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "撤销",
+        "mutating": true
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "zoom_to",
+      "description": "把视图缩放到指定实体或矩形范围。用于完成绘制/修改后让用户看到结果。三选一：handle / extents / center+height。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "extents": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "max": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "center": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "height": {
+            "type": "number"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "缩放视图"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "new_drawing",
+      "description": "新建一张空白图纸并切为当前图。不传 template 就用 CAD 自身的默认模板（国内环境一般是毫米的 acadiso.dwt）；要直接落到某个路径就同时给 path。批量处理时这是入口，可从\"当前没有打开的图纸\"状态直接调用。这些图纸级操作由 CADAI_DOCOP（Session 命令）在命令上下文执行。安全约定：path 指向的文件已存在时会直接拒绝——新建等于用空白图覆盖原文件，要覆盖必须显式给 overwrite=true 且 confirm=true。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "template": {
+            "type": "string",
+            "description": "模板：可给绝对路径，也可只给文件名（如 acadiso.dwt / acad.dwt），会去模板目录里找"
+          },
+          "path": {
+            "type": "string",
+            "description": "可选：新图直接另存到这个 .dwg 路径（相对路径按当前图所在目录解析）"
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "仅当 path 已存在时使用：true 表示允许覆盖。不带确认只返回预览"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "配合 overwrite=true 使用；true 才真正覆盖落盘"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "新建图纸"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "open_drawing",
+      "description": "打开一张 .dwg 并切为当前图。已经打开的图不会重复开，只会切换过去。批量流程里连续 open → 处理 → close 即可。只搬文件、不把内容发给模型，所以不弹目录确认框。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": ".dwg 绝对路径；相对路径按当前图所在目录解析"
+          },
+          "readonly": {
+            "type": "boolean",
+            "description": "以只读方式打开，默认 false。只想统计不想改图时建议 true"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "x-cadai": {
+        "title": "打开图纸"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "save_drawing",
+      "description": "保存当前图。不传 path 就是存回原文件；传 path 即另存为。沿用『先预览、再确认』：不带 confirm 只回预览，确认后同样的参数加 confirm=true 才真正落盘。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "另存目标路径；省略则存回原文件。没扩展名会自动补 .dwg"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "必须为 true 才真正写盘；省略或 false 时只返回预览"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "保存图纸",
+        "previewTitle": "保存图纸（预览）",
+        "previewWhen": "no_confirm",
+        "confirmGated": true
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "close_drawing",
+      "description": "关闭当前图。必须明确二选一：给 path 先另存再关，或 discard=true 丢弃修改后关。都不给会直接报错——避免弹出『是否保存』的模态框把批量流程卡死。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "关闭前先另存到这个路径"
+          },
+          "discard": {
+            "type": "boolean",
+            "description": "true = 丢弃所有修改直接关"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "配合 path 使用：省略按 true 处理（给了 path 即视为确认）；false 只回预览不关图"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "关闭图纸"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "set_units",
+      "description": "设置当前图纸的单位（INSUNITS）。只改数据库里的单位标记，不动任何几何。国内工程图默认应设为 mm。改完如果要落盘，接着调 save_drawing。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "units": {
+            "type": "string",
+            "description": "mm / cm / m / inch / ft，或 INSUNITS 整数（4=毫米）。省略按 mm"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "设置单位",
+        "mutating": true
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "purge_unused",
+      "description": "清理图里没用上的命名对象：块定义、图层、文字样式、标注样式、线型。不碰几何（零长度线、空文字一律不动）。不带 confirm 只回预览（候选数量）；传 confirm=true 才真清。被引用的对象 CAD 会自动跳过。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "true 才真清；省略只回预览"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "清理无用对象",
+        "mutating": true,
+        "confirmGated": true
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "set_layer_state",
+      "description": "改图层开关状态：打开/关闭（on）、冻结/解冻（frozen）、锁定/解锁（locked）。批量体检后把隐患图层归位就靠它。只改图层表，不动实体。当前层、0 层、Defpoints 永远跳过；外部参照层不动。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "layers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "只处理这些图层；省略=全部"
+          },
+          "except": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "跳过这些图层"
+          },
+          "on": {
+            "type": "boolean",
+            "description": "true=打开图层（IsOff=false）；false=关闭"
+          },
+          "frozen": {
+            "type": "boolean",
+            "description": "false=解冻；true=冻结"
+          },
+          "locked": {
+            "type": "boolean",
+            "description": "false=解锁；true=锁定"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "修改图层状态",
+        "mutating": true
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "check_drawing",
+      "description": "图纸自检（只读，不改任何东西）。检查项：空文字、零长度/退化几何、块引用丢失、代理对象、图层名合法性、图层开关/冻结/锁定状态下仍有实体、0 层承载实体、外部参照未解析、文字样式字体本机缺失、单位未定义。返回 ok 与 findings[]（每条含 code / severity / message / suggestion / detail）。改完图纸必须调一次，ok=true 才算收工；验收、批量体检、交接前也用它。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "empty_text",
+                "zero_length",
+                "layers",
+                "blocks",
+                "xrefs",
+                "proxy",
+                "fonts",
+                "units"
+              ]
+            },
+            "description": "只跑这些规则，省略=全部"
+          },
+          "layers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "只检查这些图层相关的实体与状态"
+          },
+          "prefixes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "图层名必须匹配的约定前缀，如 [\"DL-\",\"DLG-\"]；省略则不检查前缀"
+          },
+          "max_handles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "每条 finding 最多回多少个 handle，默认 20"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "图纸自检"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "apply_ops",
+      "description": "原子批修改：一次提交多个写操作，要么全成、要么全不写。所有 op 在同一个事务里执行，任一 op 报错或有对象失败就整批回滚并返回 failures[]；全部通过才提交，并返回人话版 plan[]。默认 dry_run=true：把所有 op 跑一遍再整批回滚，只回 plan 不改图；确认后传 dry_run=false + confirm=true 才真正提交。支持的 tool：replace_text / transform_entities / draw_entities / delete_entity / set_layer_state / set_style_font。批量改 5 处以上、或多步联动（改完归层再删）一律用它，不要逐个调工具。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ops": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "有序操作列表，按数组顺序执行",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tool": {
+                  "type": "string",
+                  "enum": [
+                    "replace_text",
+                    "transform_entities",
+                    "draw_entities",
+                    "delete_entity",
+                    "set_layer_state",
+                    "set_style_font"
+                  ]
+                },
+                "args": {
+                  "type": "object",
+                  "description": "该工具原本的参数。不要带 confirm / dry_run——批里统一管"
+                }
+              },
+              "required": [
+                "tool",
+                "args"
+              ]
+            }
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "默认 true：只预演并回 plan，不落库"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "dry_run=false 时必须为 true；含 delete_entity 的批必须为 true"
+          }
+        },
+        "required": [
+          "ops"
+        ]
+      },
+      "x-cadai": {
+        "title": "批量修改图纸",
+        "previewTitle": "预演批量修改",
+        "previewWhen": "dry_run",
+        "mutating": true,
+        "confirmGated": true,
+        "defaultDryRun": true
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_text_styles",
+      "description": "列出图纸里所有文字样式及其字体（主字体 FileName + 大字体 BigFontFileName）。天正图里字体的根源就在文字样式上——天正文字（TCH_TEXT / TCH_MTEXT）引用的正是这些样式，改样式它们的字体会跟着变。想回答『这张图用了哪些字体』『哪个样式配的是什么字体』就调它。",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "x-cadai": {
+        "title": "读取文字样式"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "set_style_font",
+      "description": "改文字样式的字体。天正把字体锁住了——COM 写 FontFile 属性无效、SetFont() 无效、STYLE 命令被天正接管，只有本工具（进程内 ARX 直接改 TextStyleTableRecord）能改。典型用途：把天正专用字体（TGENG / GBENOR）换成本机可用的字体，解决换机后文字变问号。默认 dry_run 只回变更清单，确认后 dry_run=false + confirm=true 才落改；改完自动重生成视图。改之前先用 get_text_styles 看现状（它会标出 font_exists=false 的样式）。返回里 font_found=false 表示新字体本机没有，改完仍会是问号。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "style": {
+            "type": "string",
+            "description": "样式名；与 all 二选一"
+          },
+          "all": {
+            "type": "boolean",
+            "description": "true=所有样式一起改。慎用：天正内部样式 _TCH_DIM / _TCH_LABEL / _TCH_ASD 也会被改，可能影响天正自动生成的标注"
+          },
+          "font": {
+            "type": "string",
+            "description": "新主字体文件名，如 simplex.shx（单线体）、simhei.ttf（黑体）"
+          },
+          "bigfont": {
+            "type": "string",
+            "description": "新大字体文件名；省略=保持原值不动。改 TTF 时通常要显式传空串清掉 SHX 大字体"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "默认 true：只回 changes 清单，不动图纸"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "dry_run=false 时必须为 true，表示用户已同意修改"
+          }
+        },
+        "required": [
+          "font"
+        ]
+      },
+      "x-cadai": {
+        "title": "换字体",
+        "previewTitle": "预演换字体",
+        "previewWhen": "dry_run",
+        "mutating": true,
+        "confirmGated": true,
+        "defaultDryRun": true
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "annotate_coordinate",
+      "description": "在图上批量标坐标（建筑/测量坐标），不需要人点选。三种来源任选其一：points 直接给坐标；handles+point_kinds 从对象几何取点（线的端点/中点、圆心、多段线顶点、块插入点、包围盒中心或四角）；grid_a+grid_b 拿两组线求交（典型用法：轴网交点——一组给横向轴线的图层，一组给纵向轴线的图层）。坐标值由本工具从几何精算，不要自己手算交点坐标再传 points，那样容易错且容易超出 max。style=survey 是测量坐标（X 东 Y 北），building 是建筑坐标（X 北 Y 东，与测量互换），single 一行 (x, y)，label 只编号不写坐标值。默认每个点画 圆点 + 引线 + 多行文字，layer 默认“坐标标注”，自动建层。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "description": "直接给坐标：[[x,y],...] 或 [{\"x\":..,\"y\":..},...]。适合已经从 query_entity 拿到精确坐标、或用户口述了具体数字的情况。",
+            "items": {}
+          },
+          "handles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "对象 handle 列表，配合 point_kinds 从几何取点。handle 来自 find_entities / get_selected_entities。"
+          },
+          "point_kinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "start",
+                "end",
+                "mid",
+                "center",
+                "vertex",
+                "insert",
+                "bbox_center",
+                "bbox_corner"
+              ]
+            },
+            "description": "从 handles 取哪些点，默认 bbox_center。线支持 start/end/mid；圆和弧支持 center；多段线支持 vertex/start/end；文字和块支持 insert；任何实体都支持 bbox_center/bbox_corner。"
+          },
+          "grid_a": {
+            "type": "object",
+            "description": "求交的第一组线：{\"layer\":\"DOTE\"} 或 {\"handles\":[\"A1\",...]}。配合 grid_b 使用，输出全部交点。"
+          },
+          "grid_b": {
+            "type": "object",
+            "description": "求交的第二组线，格式同 grid_a。轴网就是横竖两组。"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "survey",
+              "building",
+              "single",
+              "label"
+            ],
+            "description": "标注格式，默认 survey（测量坐标）。"
+          },
+          "precision": {
+            "type": "integer",
+            "description": "小数位，默认 3，范围 0~6。"
+          },
+          "height": {
+            "type": "number",
+            "description": "文字高度，默认 2.5。图纸单位是毫米时 2.5 差不多是出图 2.5mm。"
+          },
+          "offset": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "文字相对标注点的偏移 [dx,dy]，默认 [0.2h, 0.6h]，即往右上让开。"
+          },
+          "leader": {
+            "type": "boolean",
+            "description": "是否画从标注点到文字的引线，默认 true。"
+          },
+          "dot": {
+            "type": "boolean",
+            "description": "是否在标注点画小圆点，默认 true。"
+          },
+          "prefix": {
+            "type": "string",
+            "description": "编号前缀，给了就按顺序编号（如 J1、J2…）。空字符串表示不编号。"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "x",
+              "y",
+              "-x",
+              "-y",
+              "none"
+            ],
+            "description": "编号顺序，默认 y（自下而上）。轴网通常 y 或 x。"
+          },
+          "max": {
+            "type": "integer",
+            "description": "最多标几个点，默认 300。超出会截断并返回 truncated=true。"
+          },
+          "layer": {
+            "type": "string",
+            "description": "标注所在图层，默认“坐标标注”（自动创建）。"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "标注坐标",
+        "mutating": true
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "compute_points",
+      "description": "把『在哪里』算成一串精确坐标，然后直接把坐标当字符串喂给需要指定点的命令——点不必来自鼠标。AutoCAD 命令行本来就接收 \"x,y\"（绝对）和 \"@dx,dy\"（相对），画墙/布门窗/圈面积、原生的 LINE/CIRCLE/PLINE/打断两点，所有 getpoint 提示都能这样满足。四种来源任选其一：points 直接给坐标；handles+point_kinds 从对象几何取端点/中点/圆心/顶点/插入点/包围盒；grid_a+grid_b 两组线求交（轴网交点，最常用）；between 两点等分。可再整体平移 offset。返回 points 给 draw_entities / annotate_coordinate，返回 args_strings 可直接当命令行输入，deltas 是相对上一点的 @dx,dy。算出来的是几何位置；该不该放在那里（这算不算阳台、标注放哪侧、房间怎么分）属于设计意图，必须问用户，不要自己定。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "description": "直接给坐标：[[x,y],...] 或 [{\"x\":..,\"y\":..},...]。适合用户口述了具体数字、或已从 query_entity 拿到精确坐标。",
+            "items": {}
+          },
+          "handles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "对象 handle 列表，配合 point_kinds 取几何点。来自 find_entities / get_selected_entities。"
+          },
+          "point_kinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "start",
+                "end",
+                "mid",
+                "center",
+                "vertex",
+                "insert",
+                "bbox_center",
+                "bbox_corner"
+              ]
+            },
+            "description": "从 handles 取哪些点，默认 bbox_center。线支持 start/end/mid；圆和弧支持 center；多段线支持 vertex/start/end；文字和块支持 insert。"
+          },
+          "grid_a": {
+            "type": "object",
+            "description": "求交第一组线：{\"layer\":\"DOTE\"} 或 {\"handles\":[...]}。轴网就是横竖两组，grid_a 给横向轴线图层。"
+          },
+          "grid_b": {
+            "type": "object",
+            "description": "求交第二组线，格式同 grid_a。给纵向轴线图层。"
+          },
+          "between": {
+            "type": "object",
+            "description": "两点等分：{\"from\":[x,y],\"to\":[x,y],\"divide\":5,\"include_ends\":true}。用于在已知两点之间布等间距点（柱、灯具、预埋件）。",
+            "properties": {
+              "from": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2
+              },
+              "to": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2
+              },
+              "divide": {
+                "type": "integer",
+                "description": "分成几段，默认 1（即只回两点）"
+              },
+              "include_ends": {
+                "type": "boolean",
+                "description": "是否包含首尾两点，默认 true"
+              }
+            }
+          },
+          "offset": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "description": "对全部结果整体平移 [dx,dy]，如让点从墙中线偏到墙内皮。"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "x",
+              "y",
+              "-x",
+              "-y",
+              "none"
+            ],
+            "description": "输出顺序，默认 none。轴网交点通常按 y 排序（自下而上）。"
+          },
+          "max": {
+            "type": "integer",
+            "description": "最多返回几个点，默认 500，上限 5000。网格太密就加条件收窄。"
+          },
+          "precision": {
+            "type": "integer",
+            "description": "输出小数位，默认 4，范围 0~8。"
+          },
+          "wcs": {
+            "type": "boolean",
+            "description": "true 时 args_strings 每个坐标带 * 前缀（强制按世界坐标解释）。图纸设过非世界 UCS 时必须开，否则坐标会按 UCS 解析而整体偏移。"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "计算坐标"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "pick",
+      "description": "算不出位置时，直接让用户在图上点或框——调用后 CAD 里会弹出拾取提示并停下等用户操作。只用在 compute_points 确实算不出来的场合：用户说『这一片』『这几个』『从这里到这里』『你挑个合适的位置』这类只有他知道的判断。kind=point 让他点一个或多个点（点完回车结束）；kind=selection 让他点选或框选对象，返回 handles；kind=window 让他拉一个矩形范围（带橡皮筋预览），返回角点范围与框内对象。调用前先用一句话告诉用户要点什么，别让 CAD 无声卡在拾取状态。用户按 ESC 返回 cancelled，此时不要原样重试同一个提示。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "point",
+              "selection",
+              "window"
+            ],
+            "description": "point=点位置；selection=选对象（可点选、框选、窗交、全选）；window=拉矩形范围。默认 point。"
+          },
+          "prompt": {
+            "type": "string",
+            "description": "显示在 CAD 命令行上的提示语，写清要他点什么，如『请点取这道墙的起点』『请框选要编号的区域』。"
+          },
+          "count": {
+            "type": "integer",
+            "description": "kind=point 时要点几个点，默认 1，上限 50。多点时会连续提示，用户回车可提前结束。"
+          },
+          "allow_empty": {
+            "type": "boolean",
+            "description": "kind=selection 时允许空选择（空选返回 count=0 而不是 cancelled）。用于『没选也算一种回答』的场景。"
+          }
+        },
+        "required": [
+          "kind",
+          "prompt"
+        ]
+      },
+      "x-cadai": {
+        "title": "请用户在图上指定"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "list_skills",
+      "description": "列出本机可用的 skill（流程模板）。当用户要的是『一整套做法』而不是单步操作时——比如『审查这套施工图』『批量改图号』『出图前检查一遍』——先调它看有没有现成的流程。skill 是用户自己维护的 md 文件（包内 users\\skills），改了不用重启。",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "x-cadai": {
+        "title": "列出 skill"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "load_skill",
+      "description": "读取指定 skill 的完整步骤。name 来自 list_skills 或 system prompt 里的【可用 skill】目录。拿到 body 后严格按步骤执行；skill 里写的闸门（先预览再 confirm、必须先问用户、不许跳步）必须照做。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "skill 名字，大小写不敏感；也可以传 md 文件名（不含扩展名），支持部分匹配"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "x-cadai": {
+        "title": "加载 skill"
+      }
+    }
+  }
+]

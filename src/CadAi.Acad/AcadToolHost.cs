@@ -1,0 +1,769 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.DatabaseServices;
+using Autodesk.AutoCAD.EditorInput;
+using Autodesk.AutoCAD.Geometry;
+using CadAi.Core;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using AcApp = Autodesk.AutoCAD.ApplicationServices.Application;
+
+namespace CadAi.Acad
+{
+    /// <summary>
+    /// 把 CAD 能力映射成 LLM 可调用的工具。
+    /// 所有入口都经过 CadDispatcher，保证在主线程 + 文档锁内执行。
+    /// </summary>
+    internal sealed partial class AcadToolHost : IToolHost
+    {
+        // ---------- 上下文 ----------
+
+        public string ContextBrief()
+        {
+            return CadDispatcher.Run(() =>
+            {
+                var doc = AcApp.DocumentManager.MdiActiveDocument;
+                if (doc == null) return "当前没有打开任何图纸。";
+
+                var db = doc.Database;
+                var sb = new StringBuilder();
+                sb.Append("文件：").Append(string.IsNullOrEmpty(db.Filename) ? "(未保存)" : db.Filename);
+                sb.Append("；单位：").Append(db.Insunits);
+                sb.Append("；当前图层：").Append(CurrentLayerName(db));
+                sb.Append("；当前选择集：").Append(SelectionCount(doc)).Append(" 个对象");
+                return sb.ToString();
+            }, 15000);
+        }
+
+        // ---------- 分发 ----------
+
+        public string Invoke(string tool, JObject args)
+        {
+            args = args ?? new JObject();
+
+            // 图纸级操作：不能在 Idle 里做，改走 CADAI_DOCOP（Session 命令）队列。
+            // 这里也必须绕开 CadDispatcher —— 否则 HTTP 线程排队、主线程 Idle 等命令，
+            // 而命令又要等这个 Idle 回调结束，三方互等。
+            if (IsDocTool(tool))
+            {
+                if (!DocToolsEnabled)
+                    return ErrorJson("图纸级工具已被 CADAI_DOC_TOOLS=0 关闭。");
+
+                try
+                {
+                    return DocJobs.Run(tool, args, 180000);
+                }
+                catch (Exception ex)
+                {
+                    return ErrorJson(ex.Message);
+                }
+            }
+
+            try
+            {
+                return CadDispatcher.Run(() => Execute(tool, args), 180000);
+            }
+            catch (Exception ex)
+            {
+                return ErrorJson(ex.Message);
+            }
+        }
+
+        private string Execute(string tool, JObject a)
+        {
+            // skill 两个工具只读文件、不碰 Database，所以排在"没有图纸"判断之前：
+            // 用户哪怕没开图，也应该能先问"有哪些流程"。
+            if (tool == "list_skills") return ListSkillsTool(a).ToString(Formatting.None);
+            if (tool == "load_skill") return LoadSkillTool(a).ToString(Formatting.None);
+
+            var doc = AcApp.DocumentManager.MdiActiveDocument;
+            if (doc == null)
+                return ErrorJson("NO_DOCUMENT", "当前没有打开的图纸，请先打开一个 DWG",
+                    "用 new_drawing 或 open_drawing 建/开一张，再重试；批量场景先跑 open_drawing。");
+
+            using (doc.LockDocument())
+            {
+                // 这几个必须脱离事务执行
+                if (tool == "undo") return DoUndo(doc, a).ToString(Formatting.None);
+                if (tool == "zoom_to") return DoZoom(doc, a).ToString(Formatting.None);
+                if (tool == "capture_view") return CaptureView(doc, a).ToString(Formatting.None);
+                // 单位与清理：Purge 要求没有打开的对象，所以也在事务外做
+                if (tool == "set_units") return SetUnitsTool(doc, a).ToString(Formatting.None);
+                if (tool == "purge_unused") return PurgeUnusedTool(doc, a).ToString(Formatting.None);
+                // 原子批：自己开事务、自己决定 Commit 还是 Abort，必须排在事务外
+                if (tool == "apply_ops") return ApplyOps(doc, a);
+                // 拾取：GetPoint / GetSelection / GetCorner 是阻塞的，会一直等用户操作，
+                // 绝不能带着事务挂在这儿（事务开那么久，后面读实体全是旧状态）
+                if (tool == "pick") return Pick(doc, a).ToString(Formatting.None);
+
+                using (var tr = doc.Database.TransactionManager.StartTransaction())
+                {
+                    try
+                    {
+                        JObject result;
+                        switch (tool)
+                        {
+                            case "get_drawing_info": result = GetDrawingInfo(tr, doc); break;
+                            case "get_layouts": result = GetLayoutsTool(tr, doc, a); break;
+                            case "get_selected_entities": result = GetSelected(tr, doc); break;
+                            case "find_entities": result = FindEntities(tr, doc, a); break;
+                            case "query_entity": result = QueryEntity(tr, doc, a); break;
+                            case "annotate_coordinate": result = AnnotateCoordinate(tr, doc, a); break;
+                            case "compute_points": result = ComputePoints(tr, doc, a); break;
+                            case "get_entities_stats": result = Stats(tr, doc, a); break;
+                            case "measure": result = Measure(tr, doc, a); break;
+                            case "set_layer_state": result = SetLayerStateTool(tr, doc, a); break;
+                            case "list_raster_images": result = ListRasterImages(tr, doc, a); break;
+                            case "show_raster_image": result = ShowRasterImage(tr, doc, a); break;
+                            case "read_file": result = ReadFile(tr, doc, a); break;
+                            case "write_file": result = WriteFile(tr, doc, a); break;
+                            case "list_files": result = ListFiles(tr, doc, a); break;
+                            case "transform_entities": result = Transform(tr, doc, a); break;
+                            case "draw_entities": result = Draw(tr, doc, a); break;
+                            case "replace_text": result = ReplaceText(tr, doc, a); break;
+                            case "delete_entity": result = Delete(tr, doc, a); break;
+                            case "check_drawing": result = CheckDrawing(tr, doc, a); break;
+                            case "get_text_styles": result = GetTextStylesTool(tr, doc, a); break;
+                            case "set_style_font": result = SetStyleFontTool(tr, doc, a); break;
+                            default:
+                                return ErrorJson("UNKNOWN_TOOL",
+                                    "未知工具：" + tool,
+                                    "用 /api/tools 或【可用工具】里的名字重试。",
+                                    DetailAvailable(ToolCatalog.Names));
+                        }
+                        tr.Commit();
+                        return result.ToString(Formatting.None);
+                    }
+                    catch (Exception ex)
+                    {
+                        // 半截修改绝不能留在数据库里
+                        try { tr.Abort(); } catch { }
+                        return ErrorJson(tool + " 执行失败：" + ex.Message);
+                    }
+                }
+            }
+        }
+
+        // ---------- 读取类工具 ----------
+
+        private JObject GetDrawingInfo(Transaction tr, Document doc)
+        {
+            var db = doc.Database;
+            var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+            var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+            var byType = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var byLayer = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            int total = 0;
+
+            foreach (ObjectId id in ms)
+            {
+                if (id.IsErased) continue;
+                var e = tr.GetObject(id, OpenMode.ForRead, false) as Entity;
+                if (e == null) continue;
+                total++;
+                var t = Dxf.TypeName(e);
+                byType[t] = (byType.ContainsKey(t) ? byType[t] : 0) + 1;
+                var l = e.Layer ?? "0";
+                byLayer[l] = (byLayer.ContainsKey(l) ? byLayer[l] : 0) + 1;
+            }
+
+            var layers = new JArray();
+            var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
+            foreach (ObjectId id in lt)
+            {
+                var ltr = tr.GetObject(id, OpenMode.ForRead, false) as LayerTableRecord;
+                if (ltr == null) continue;
+                int cnt;
+                byLayer.TryGetValue(ltr.Name, out cnt);
+                layers.Add(new JObject
+                {
+                    ["name"] = ltr.Name,
+                    ["color"] = SafeColor(ltr),
+                    ["on"] = !ltr.IsOff,
+                    ["frozen"] = ltr.IsFrozen,
+                    ["locked"] = ltr.IsLocked,
+                    ["entities"] = cnt
+                });
+            }
+
+            var blocks = new JArray();
+            foreach (ObjectId id in bt)
+            {
+                if (id.IsErased) continue;
+                var btr = tr.GetObject(id, OpenMode.ForRead, false) as BlockTableRecord;
+                if (btr == null) continue;
+                if (btr.IsLayout) continue;
+                blocks.Add(btr.Name);
+            }
+
+            return new JObject
+            {
+                ["file"] = string.IsNullOrEmpty(db.Filename) ? "(未保存)" : db.Filename,
+                ["units"] = db.Insunits.ToString(),
+                ["modelspace_total"] = total,
+                ["by_type"] = ToCountArray(byType, "type"),
+                ["layers"] = layers,
+                ["blocks"] = blocks,
+                ["blocks_truncated"] = blocks.Count > 100,
+                ["current_layer"] = CurrentLayerName(db),
+                ["selection_count"] = SelectionCount(doc),
+                ["extents"] = ExtentsJson(SafeDbExtents(db))
+            };
+        }
+
+        private JObject GetSelected(Transaction tr, Document doc)
+        {
+            var arr = new JArray();
+            var ed = doc.Editor;
+            PromptSelectionResult psr;
+            try { psr = ed.SelectImplied(); }
+            catch (Exception ex) { return ErrObj("读取选择集失败：" + ex.Message); }
+
+            if (psr.Status != PromptStatus.OK || psr.Value == null)
+                return new JObject { ["count"] = 0, ["matches"] = arr, ["note"] = "当前没有选中任何对象" };
+
+            foreach (SelectedObject so in psr.Value)
+            {
+                if (so == null) continue;
+                var e = tr.GetObject(so.ObjectId, OpenMode.ForRead, false) as Entity;
+                if (e == null) continue;
+                arr.Add(Brief(e, tr));
+            }
+
+            return new JObject { ["count"] = arr.Count, ["matches"] = arr };
+        }
+
+        private JObject FindEntities(Transaction tr, Document doc, JObject a)
+        {
+            var f = Filter.From(a);
+
+            // 全图返回没意义，也容易把上下文撑爆
+            if (!f.HasAny)
+                return ErrObj("FILTER_REQUIRED",
+                    "至少需要一个过滤条件，避免全图返回。想看全貌请用 get_drawing_info。",
+                    "给其中一个条件再试：layer / type / color / text_contains / block_name / xdata_app / xdata_contains。",
+                    DetailAvailable("layer", "type", "color", "text_contains", "block_name", "xdata_app", "xdata_contains"));
+
+            var limit = Math.Max(1, Math.Min(f.Limit <= 0 ? 50 : f.Limit, 200));
+            var arr = new JArray();
+            int matched = 0;
+            bool truncated = false;
+
+            foreach (var e in AllEntities(tr, doc))
+            {
+                if (!f.Match(e, tr)) continue;
+                matched++;
+                if (arr.Count >= limit) { truncated = true; continue; }
+                arr.Add(Brief(e, tr));
+            }
+
+            return new JObject
+            {
+                ["total_matches"] = matched,
+                ["returned"] = arr.Count,
+                ["truncated"] = truncated,
+                ["matches"] = arr
+            };
+        }
+
+        private JObject QueryEntity(Transaction tr, Document doc, JObject a)
+        {
+            var handle = (a["handle"] ?? "").ToString();
+            var id = Dxf.HandleToId(doc.Database, handle);
+            if (id.IsNull)
+                return ErrObj("HANDLE_NOT_FOUND", "handle 不存在：" + handle,
+                    "handle 必须来自 get_selected_entities / find_entities / draw_entities；"
+                    + "跨图纸或撤销后旧 handle 会失效，重新查一次。");
+
+            var ent = tr.GetObject(id, OpenMode.ForRead, false) as Entity;
+            if (ent == null)
+                return ErrObj("NOT_AN_ENTITY", "该 handle 不是图形实体：" + handle,
+                    "块定义/图层表记录也有 handle，但不是实体；用 find_entities 取图形实体。");
+
+            var o = Brief(ent, tr);
+            o["linetype"] = SafeString(() => ent.Linetype);
+
+            var area = Dxf.AreaOf(ent);
+            if (area.HasValue) o["area"] = Math.Round(area.Value, 4);
+            var len = Dxf.LengthOf(ent);
+            if (len.HasValue) o["length"] = Math.Round(len.Value, 4);
+
+            var t = ent as DBText;
+            if (t != null)
+            {
+                o["text"] = t.TextString;
+                o["height"] = t.Height;
+                o["position"] = Pt(t.Position);
+                o["rotation_deg"] = Rad2Deg(t.Rotation);
+            }
+
+            var mt = ent as MText;
+            if (mt != null)
+            {
+                o["text"] = mt.Text;
+                o["height"] = mt.TextHeight;
+                o["position"] = Pt(mt.Location);
+            }
+
+            var line = ent as Line;
+            if (line != null)
+            {
+                o["start"] = Pt(line.StartPoint);
+                o["end"] = Pt(line.EndPoint);
+            }
+
+            var circ = ent as Circle;
+            if (circ != null)
+            {
+                o["center"] = Pt(circ.Center);
+                o["radius"] = circ.Radius;
+            }
+
+            var arc = ent as Arc;
+            if (arc != null)
+            {
+                o["center"] = Pt(arc.Center);
+                o["radius"] = arc.Radius;
+                o["start_angle_deg"] = Rad2Deg(arc.StartAngle);
+                o["end_angle_deg"] = Rad2Deg(arc.EndAngle);
+            }
+
+            var pl = ent as Polyline;
+            if (pl != null)
+            {
+                var verts = new JArray();
+                for (int i = 0; i < pl.NumberOfVertices; i++)
+                {
+                    var p = pl.GetPoint2dAt(i);
+                    verts.Add(new JArray(Math.Round(p.X, 4), Math.Round(p.Y, 4)));
+                }
+                o["vertices"] = verts;
+                o["closed"] = pl.Closed;
+            }
+
+            // 真表格（AcDbTable）：Brief 里的 text 只取前 5 个单元格、且行列结构丢失，
+            // 所以这里单独给 cells 二维数组。读出来才能导出到 Excel / csv。
+            var tbl = ent as Table;
+            if (tbl != null)
+            {
+                var nr = tbl.Rows.Count;
+                var nc = tbl.Columns.Count;
+                var maxR = Math.Min(nr, 500);
+                var maxC = Math.Min(nc, 40);
+                var rowsArr = new JArray();
+                for (var r = 0; r < maxR; r++)
+                {
+                    var row = new JArray();
+                    for (var c = 0; c < maxC; c++)
+                    {
+                        string cellText = "";
+                        try { cellText = tbl.Cells[r, c].TextString ?? ""; }
+                        catch { }
+                        row.Add(cellText);
+                    }
+                    rowsArr.Add(row);
+                }
+                o["rows"] = nr;
+                o["columns"] = nc;
+                o["cells"] = rowsArr;
+                if (nr > maxR || nc > maxC) o["cells_truncated"] = true;
+            }
+
+            var br = ent as BlockReference;
+            if (br != null)
+            {
+                o["block_name"] = Dxf.BlockNameOf(br, tr);
+                o["insert"] = Pt(br.Position);
+                o["scale"] = new JArray(br.ScaleFactors.X, br.ScaleFactors.Y, br.ScaleFactors.Z);
+                o["rotation_deg"] = Rad2Deg(br.Rotation);
+
+                var attrs = new JObject();
+                foreach (ObjectId attId in br.AttributeCollection)
+                {
+                    var att = tr.GetObject(attId, OpenMode.ForRead, false) as AttributeReference;
+                    if (att != null) attrs[att.Tag] = att.TextString;
+                }
+                if (attrs.Count > 0) o["attributes"] = attrs;
+            }
+
+            var hatch = ent as Hatch;
+            if (hatch != null) o["pattern"] = SafeString(() => hatch.PatternName);
+
+            var xd = XDataJson(ent, null);
+            if (xd.Count > 0) o["xdata"] = xd;
+
+            return o;
+        }
+
+        private JObject Stats(Transaction tr, Document doc, JObject a)
+        {
+            var f = Filter.From(a);
+
+            var byType = new Dictionary<string, Group>(StringComparer.OrdinalIgnoreCase);
+            var byValue = new Dictionary<string, Group>(StringComparer.OrdinalIgnoreCase);
+            int total = 0;
+
+            foreach (var e in AllEntities(tr, doc))
+            {
+                if (!f.Match(e, tr)) continue;
+
+                total++;
+                var area = Dxf.AreaOf(e);
+                var t = Dxf.TypeName(e);
+                Accumulate(byType, t, area);
+
+                if (!string.IsNullOrEmpty(f.XDataApp))
+                {
+                    var xd = Dxf.ReadXData(e);
+                    List<TypedValue> vals;
+                    if (xd.TryGetValue(f.XDataApp, out vals))
+                    {
+                        var key = vals
+                            .Where(v => (v.TypeCode >= 1 && v.TypeCode <= 9) || v.TypeCode == 1000 || v.TypeCode == 1001)
+                            .Select(Dxf.ValueToString)
+                            .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+                        Accumulate(byValue, string.IsNullOrWhiteSpace(key) ? "(空)" : key, area);
+                    }
+                }
+            }
+
+            var result = new JObject
+            {
+                ["total_entities"] = total,
+                ["by_type"] = GroupArray(byType, "type")
+            };
+
+            double sum = 0;
+            foreach (var g in byType.Values) sum += g.AreaSum;
+            result["total_area"] = Math.Round(sum, 4);
+
+            if (!string.IsNullOrEmpty(f.XDataApp))
+            {
+                result["xdata_app"] = f.XDataApp;
+                result["xdata_values"] = GroupArray(byValue, "value");
+            }
+            return result;
+        }
+
+        // ---------- 公共小工具 ----------
+
+        private static IEnumerable<Entity> AllEntities(Transaction tr, Document doc)
+        {
+            var db = doc.Database;
+            var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+            var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+            foreach (ObjectId id in ms)
+            {
+                if (id.IsErased) continue;
+                Entity e = null;
+                try { e = tr.GetObject(id, OpenMode.ForRead, false) as Entity; } catch { }
+                if (e != null) yield return e;
+            }
+        }
+
+        private static JObject Brief(Entity e, Transaction tr)
+        {
+            var o = new JObject
+            {
+                ["handle"] = e.Handle.ToString(),
+                ["type"] = Dxf.TypeName(e),
+                ["layer"] = e.Layer,
+                ["color"] = Dxf.ColorOf(e)
+            };
+
+            var br = e as BlockReference;
+            if (br != null) o["block_name"] = Dxf.BlockNameOf(br, tr);
+
+            var text = Dxf.TextOf(e, tr, 5);
+            if (text != null) o["text"] = text.Length > 120 ? text.Substring(0, 120) + "…" : text;
+
+            var ex = Dxf.ExtentsOf(e);
+            if (ex.HasValue) o["extents"] = ExtentsJson(ex);
+
+            var area = Dxf.AreaOf(e);
+            if (area.HasValue) o["area"] = Math.Round(area.Value, 4);
+
+            return o;
+        }
+
+        private static JObject XDataJson(Entity ent, string onlyApp)
+        {
+            var o = new JObject();
+            var map = Dxf.ReadXData(ent);
+            foreach (var kv in map)
+            {
+                if (onlyApp != null && !string.Equals(kv.Key, onlyApp, StringComparison.OrdinalIgnoreCase)) continue;
+                o[kv.Key] = string.Join(" | ", kv.Value.Select(Dxf.ValueToString).Where(s => !string.IsNullOrEmpty(s)));
+            }
+            return o;
+        }
+
+        private class Group
+        {
+            public int Count;
+            public double AreaSum;
+            public int AreaCount;
+            public double AreaMin = double.MaxValue;
+            public double AreaMax = double.MinValue;
+        }
+
+        private static void Accumulate(Dictionary<string, Group> map, string key, double? area)
+        {
+            Group g;
+            if (!map.TryGetValue(key ?? "(空)", out g))
+            {
+                g = new Group();
+                map[key ?? "(空)"] = g;
+            }
+            g.Count++;
+            if (area.HasValue)
+            {
+                g.AreaSum += area.Value;
+                g.AreaCount++;
+                if (area.Value < g.AreaMin) g.AreaMin = area.Value;
+                if (area.Value > g.AreaMax) g.AreaMax = area.Value;
+            }
+        }
+
+        private static JArray GroupArray(Dictionary<string, Group> map, string keyName)
+        {
+            var arr = new JArray();
+            foreach (var kv in map.OrderByDescending(x => x.Value.Count))
+            {
+                var o = new JObject { [keyName] = kv.Key, ["count"] = kv.Value.Count };
+                if (kv.Value.AreaCount > 0)
+                {
+                    o["area_sum"] = Math.Round(kv.Value.AreaSum, 4);
+                    o["area_avg"] = Math.Round(kv.Value.AreaSum / kv.Value.AreaCount, 4);
+                    o["area_min"] = Math.Round(kv.Value.AreaMin, 4);
+                    o["area_max"] = Math.Round(kv.Value.AreaMax, 4);
+                }
+                arr.Add(o);
+            }
+            return arr;
+        }
+
+        private static JArray ToCountArray(Dictionary<string, int> map, string keyName)
+        {
+            var arr = new JArray();
+            foreach (var kv in map.OrderByDescending(x => x.Value))
+                arr.Add(new JObject { [keyName] = kv.Key, ["count"] = kv.Value });
+            return arr;
+        }
+
+        private static string CurrentLayerName(Database db)
+        {
+            try
+            {
+                using (var tr = db.TransactionManager.StartTransaction())
+                {
+                    var ltr = tr.GetObject(db.Clayer, OpenMode.ForRead, false) as LayerTableRecord;
+                    var name = ltr == null ? "0" : ltr.Name;
+                    tr.Commit();
+                    return name;
+                }
+            }
+            catch { return "0"; }
+        }
+
+        private static int SelectionCount(Document doc)
+        {
+            try
+            {
+                var psr = doc.Editor.SelectImplied();
+                if (psr.Status == PromptStatus.OK && psr.Value != null) return psr.Value.Count;
+            }
+            catch { }
+            return 0;
+        }
+
+        private static Extents3d? SafeDbExtents(Database db)
+        {
+            try
+            {
+                var min = db.Extmin;
+                var max = db.Extmax;
+                if (min.DistanceTo(max) < 1e-9) return null;
+                return new Extents3d(min, max);
+            }
+            catch { return null; }
+        }
+
+        private static JObject ExtentsJson(Extents3d? ex)
+        {
+            if (!ex.HasValue) return null;
+            return new JObject
+            {
+                ["min"] = new JArray(Math.Round(ex.Value.MinPoint.X, 4), Math.Round(ex.Value.MinPoint.Y, 4)),
+                ["max"] = new JArray(Math.Round(ex.Value.MaxPoint.X, 4), Math.Round(ex.Value.MaxPoint.Y, 4))
+            };
+        }
+
+        private static JArray Pt(Point3d p)
+        {
+            return new JArray(Math.Round(p.X, 4), Math.Round(p.Y, 4), Math.Round(p.Z, 4));
+        }
+
+        private static double Rad2Deg(double rad)
+        {
+            return Math.Round(rad * 180.0 / Math.PI, 4);
+        }
+
+        private static int SafeColor(LayerTableRecord ltr)
+        {
+            try { return ltr.Color.ColorIndex; } catch { return 7; }
+        }
+
+        private static string SafeString(Func<string> f)
+        {
+            try { return f(); } catch { return null; }
+        }
+
+        /// <summary>
+        /// 错误协议。统一成四段，谁都能用得着：
+        ///   error       给人/模型看的一句话（保留旧字段，不破坏已有调用方）
+        ///   code        给程序判断的稳定标识，如 HANDLE_NOT_FOUND / CONFIRM_REQUIRED
+        ///   suggestion  下一步该做什么（能直接照做的那种）
+        ///   detail      结构化补充：available（可选值）、valid_range、failures 等
+        /// </summary>
+        private static string ErrorJson(string msg)
+        {
+            return ErrObj("UNKNOWN", msg, null, null).ToString(Formatting.None);
+        }
+
+        private static string ErrorJson(string code, string msg, string suggestion = null, JObject detail = null)
+        {
+            return ErrObj(code, msg, suggestion, detail).ToString(Formatting.None);
+        }
+
+        /// <summary>兼容旧调用：只有一句话，code 记 UNKNOWN。</summary>
+        private static JObject ErrObj(string msg)
+        {
+            return ErrObj("UNKNOWN", msg, null, null);
+        }
+
+        private static JObject ErrObj(string code, string msg, string suggestion = null, JObject detail = null)
+        {
+            var o = new JObject
+            {
+                ["error"] = msg ?? "",
+                ["code"] = string.IsNullOrWhiteSpace(code) ? "UNKNOWN" : code
+            };
+            if (!string.IsNullOrWhiteSpace(suggestion)) o["suggestion"] = suggestion;
+            if (detail != null) o["detail"] = detail;
+            return o;
+        }
+
+        /// <summary>detail.available：把可选值直接摊开。</summary>
+        private static JObject DetailAvailable(params string[] items)
+        {
+            return new JObject { ["available"] = new JArray(items ?? new string[0]) };
+        }
+    }
+
+    /// <summary>查询过滤器：一次遍历完成所有 AND 条件。</summary>
+    internal sealed class Filter
+    {
+        public string Layer;
+        public string Type;
+        public int? Color;
+        public string TextContains;
+        public string BlockName;
+        public string XDataApp;
+        public string XDataContains;
+        public int Limit = 50;
+
+        public bool HasAny
+        {
+            get
+            {
+                return Layer != null || Type != null || Color != null || TextContains != null
+                    || BlockName != null || XDataApp != null || XDataContains != null;
+            }
+        }
+
+        public static Filter From(Newtonsoft.Json.Linq.JObject a)
+        {
+            return new Filter
+            {
+                Layer = Str(a, "layer"),
+                Type = Str(a, "type"),
+                Color = a["color"] != null ? a["color"].Value<int>() : (int?)null,
+                TextContains = Str(a, "text_contains"),
+                BlockName = Str(a, "block_name"),
+                XDataApp = Str(a, "xdata_app"),
+                XDataContains = Str(a, "xdata_contains"),
+                Limit = a["limit"] != null ? a["limit"].Value<int>() : 50
+            };
+        }
+
+        private static string Str(Newtonsoft.Json.Linq.JObject a, string key)
+        {
+            if (a[key] == null) return null;
+            var s = a[key].ToString();
+            return string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+        }
+
+        public bool Match(Entity e, Transaction tr)
+        {
+            if (Layer != null && !string.Equals(e.Layer, Layer, StringComparison.OrdinalIgnoreCase)) return false;
+
+            if (Type != null)
+            {
+                var dxf = Dxf.TypeName(e);
+                var cls = e.GetType().Name;
+                if (dxf.IndexOf(Type, StringComparison.OrdinalIgnoreCase) < 0 &&
+                    cls.IndexOf(Type, StringComparison.OrdinalIgnoreCase) < 0) return false;
+            }
+
+            if (Color.HasValue && Dxf.ColorOf(e) != Color.Value) return false;
+
+            if (BlockName != null)
+            {
+                var br = e as BlockReference;
+                if (br == null) return false;
+                var name = Dxf.BlockNameOf(br, tr);
+                if (name == null || !Dxf.Like(name, BlockName)) return false;
+            }
+
+            if (TextContains != null)
+            {
+                var text = Dxf.TextOf(e, tr, 10);
+                if (text == null || text.IndexOf(TextContains, StringComparison.OrdinalIgnoreCase) < 0) return false;
+            }
+
+            if (XDataApp != null || XDataContains != null)
+            {
+                var map = Dxf.ReadXData(e);
+                if (XDataApp != null)
+                {
+                    List<TypedValue> vals;
+                    if (!map.TryGetValue(XDataApp, out vals)) return false;
+                    if (XDataContains != null &&
+                        !vals.Any(v => (Dxf.ValueToString(v) ?? "").IndexOf(XDataContains, StringComparison.OrdinalIgnoreCase) >= 0))
+                        return false;
+                }
+                else
+                {
+                    var found = false;
+                    foreach (var vals in map.Values)
+                    {
+                        if (vals.Any(v => (Dxf.ValueToString(v) ?? "").IndexOf(XDataContains, StringComparison.OrdinalIgnoreCase) >= 0))
+                        {
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) return false;
+                }
+            }
+
+            return true;
+        }
+    }
+}

@@ -1,0 +1,41 @@
+{
+  "suppliers": {
+    "DeepSeek": {
+      "api_key": "sk-你的-deepseek-key",
+      "api_url": "https://api.deepseek.com/v1",
+      "model": "deepseek-flash",
+      "max_tokens": 16384
+    },
+    "通义千问": {
+      "api_key": "sk-你的-千问-key",
+      "api_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "model": "qwen3.8-max",
+      "max_tokens": 8192
+    }
+  },
+
+  "current_supplier": "通义千问",
+
+  "api_endpoint": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "api_key": "sk-你的-千问-key",
+  "model": "qwen3.8-max",
+  "max_tokens": 8192,
+
+  "vision_supplier": "跟随当前供应商",
+  "vision_model": "qwen-vl-max",
+  "vision_api_endpoint": "",
+  "vision_api_key": "",
+  "chat_model_supports_vision": false,
+
+  "temperature": 0.2,
+  "request_timeout_sec": 300,
+  "max_tool_rounds": 12,
+  "port": 0,
+  "api_token": "",
+  "auto_open_panel": true,
+  "ui_mode": "palette",
+  "system_extra": "",
+  "extra_body": "",
+
+  "_readme": "suppliers 是权威配置；顶层 api_key/api_endpoint/model/max_tokens 是当前供应商的投影。vision_model 为空表示不配置视觉（图片直接发当前模型）；填了非主模型名才分流。手工修改请改 suppliers 里对应条目。api_token 留空则每次启动随机生成（见 %APPDATA%\\CadAI\\runtime.json）；要让主代理用固定令牌就填这里，或用环境变量 CADAI_TOKEN。"
+}

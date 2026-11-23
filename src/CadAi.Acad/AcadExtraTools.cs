@@ -1,0 +1,303 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.DatabaseServices;
+using Autodesk.AutoCAD.Geometry;
+using Newtonsoft.Json.Linq;
+
+namespace CadAi.Acad
+{
+    /// <summary>
+    /// 扩展工具示例：量算 + 批量改文字。
+    ///
+    /// 这是一个独立的 partial 文件，加工具时**不需要动原有文件**：
+    ///   1. 在本文件里写一个 private JObject Xxx(Transaction tr, Document doc, JObject a)
+    ///   2. 在 AcadToolHost.Execute 的 switch 里加一行 case
+    ///   3. 在 CadAi.Core/Web/tools.json 里加对应的 schema
+    ///   4. 在 ChatSession.BuildSystemPrompt 的【可用工具】清单里补上名字
+    /// </summary>
+    internal sealed partial class AcadToolHost
+    {
+        // ---------- 量算 ----------
+
+        private JObject Measure(Transaction tr, Document doc, JObject a)
+        {
+            var fromArr = a["from"] as JArray;
+            var toArr = a["to"] as JArray;
+
+            // 模式一：两点距离
+            if (fromArr != null && toArr != null)
+            {
+                var p1 = ToPoint(fromArr);
+                var p2 = ToPoint(toArr);
+                double dx = p2.X - p1.X;
+                double dy = p2.Y - p1.Y;
+                double dz = p2.Z - p1.Z;
+                double dist = p1.DistanceTo(p2);
+
+                double ang = Math.Atan2(dy, dx) * 180.0 / Math.PI;
+                if (ang < 0) ang += 360.0;
+
+                return new JObject
+                {
+                    ["mode"] = "distance",
+                    ["distance"] = Math.Round(dist, 4),
+                    ["dx"] = Math.Round(dx, 4),
+                    ["dy"] = Math.Round(dy, 4),
+                    ["dz"] = Math.Round(dz, 4),
+                    ["angle_deg"] = Math.Round(ang, 4),
+                    ["note"] = "角度从 +X 轴逆时针起算，0-360 度"
+                };
+            }
+
+            // 模式二：汇总一批实体
+            var handlesArr = a["handles"] as JArray;
+            if (handlesArr == null || handlesArr.Count == 0)
+                return ErrObj("measure 需要 handles 数组，或者 from + to 两个点");
+
+            var db = doc.Database;
+            int ok = 0, failed = 0, lenCount = 0, areaCount = 0;
+            double totalLen = 0, totalArea = 0;
+            var errors = new JArray();
+            var byType = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var token in handlesArr)
+            {
+                var h = token.ToString();
+                var id = Dxf.HandleToId(db, h);
+                if (id.IsNull) { failed++; errors.Add(h + ": handle 不存在"); continue; }
+
+                var ent = tr.GetObject(id, OpenMode.ForRead, false) as Entity;
+                if (ent == null) { failed++; errors.Add(h + ": 不是实体"); continue; }
+
+                ok++;
+                var t = Dxf.TypeName(ent);
+                byType[t] = (byType.ContainsKey(t) ? byType[t] : 0) + 1;
+
+                var len = Dxf.LengthOf(ent);
+                if (len.HasValue) { totalLen += len.Value; lenCount++; }
+
+                var area = Dxf.AreaOf(ent);
+                if (area.HasValue) { totalArea += area.Value; areaCount++; }
+            }
+
+            return new JObject
+            {
+                ["mode"] = "entities",
+                ["count"] = ok,
+                ["failed"] = failed,
+                ["total_length"] = Math.Round(totalLen, 4),
+                ["length_count"] = lenCount,
+                ["total_area"] = Math.Round(totalArea, 4),
+                ["area_count"] = areaCount,
+                ["by_type"] = ToCountArray(byType, "type"),
+                ["errors"] = errors,
+                ["note"] = "只有能算出长度/面积的类型才计入总和，length_count / area_count 是参与统计的实体数"
+            };
+        }
+
+        // ---------- 批量改文字 ----------
+
+        private JObject ReplaceText(Transaction tr, Document doc, JObject a)
+        {
+            var find = (a["find"] ?? "").ToString();
+            if (find.Length == 0)
+                return ErrObj("ARGS_REQUIRED", "find 不能为空",
+                    "给出要查的文字；不确定就先 find_entities 用 text_contains 子串查一下实际内容。");
+
+            var repl = a["replace"] != null ? a["replace"].ToString() : "";
+            bool substring = a["substring"] != null && a["substring"].Value<bool>();
+            bool matchCase = a["match_case"] != null && a["match_case"].Value<bool>();
+            // 默认只预览，防止一句"把 XX 改成 YY"直接把整张图改坏
+            bool dryRun = a["dry_run"] == null || a["dry_run"].Value<bool>();
+            bool confirm = a["confirm"] != null && a["confirm"].Value<bool>();
+
+            if (!dryRun && !confirm)
+                return ErrObj("CONFIRM_REQUIRED",
+                    "实际写入需要 confirm=true。",
+                    "先用 dry_run=true（默认）预览命中数量，把数量和样例给用户看，同意后再以 dry_run=false + confirm=true 调用。");
+
+            if (find == repl)
+                return ErrObj("ARGS_INVALID", "find 与 replace 相同，没有意义",
+                    "要删除这段文字就把 replace 传空字符串。");
+
+            var cmp = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+            var db = doc.Database;
+
+            // 收集候选实体
+            var candidates = new List<Entity>();
+
+            var handlesArr = a["handles"] as JArray;
+            if (handlesArr != null && handlesArr.Count > 0)
+            {
+                foreach (var token in handlesArr)
+                {
+                    var id = Dxf.HandleToId(db, token.ToString());
+                    if (id.IsNull) continue;
+                    var ent = dryRun
+                        ? tr.GetObject(id, OpenMode.ForRead, false) as Entity
+                        : tr.GetObject(id, OpenMode.ForWrite, false) as Entity;
+                    if (ent != null) candidates.Add(ent);
+                }
+            }
+            else
+            {
+                var f = Filter.From(a);
+                if (!f.HasAny)
+                    return ErrObj("FILTER_REQUIRED",
+                        "必须给 handles，或至少一个过滤条件，避免误改全图",
+                        "给 handles，或加 layer / type / text_contains / block_name / color / xdata_app / xdata_contains 之一。",
+                        DetailAvailable("handles", "layer", "type", "text_contains", "block_name", "color", "xdata_app", "xdata_contains"));
+                foreach (var e in AllEntities(tr, doc))
+                    if (f.Match(e, tr)) candidates.Add(e);
+            }
+
+            const int MaxScan = 2000;
+            if (candidates.Count > MaxScan)
+                return ErrObj("FILTER_TOO_BROAD",
+                    "命中 " + candidates.Count + " 个实体，超过上限 " + MaxScan + "。",
+                    "加更严格的过滤条件（layer / 更长的 text_contains），不要一次改全图。",
+                    new JObject { ["count"] = candidates.Count, ["valid_range"] = new JObject { ["max"] = MaxScan } });
+
+            int matchedEntities = 0, changedTexts = 0, failed = 0;
+            var samples = new JArray();
+            var errors = new JArray();
+
+            foreach (var ent in candidates)
+            {
+                try
+                {
+                    var slots = TextSlots(ent, tr, !dryRun);
+                    bool hit = false;
+
+                    foreach (var slot in slots)
+                    {
+                        var next = ApplyReplace(slot.Old, find, repl, substring, cmp);
+                        if (next == null) continue;
+
+                        hit = true;
+                        changedTexts++;
+
+                        if (samples.Count < 8)
+                        {
+                            samples.Add(new JObject
+                            {
+                                ["handle"] = ent.Handle.ToString(),
+                                ["type"] = Dxf.TypeName(ent),
+                                ["old"] = Clip(slot.Old),
+                                ["new"] = Clip(next)
+                            });
+                        }
+
+                        if (!dryRun) slot.Set(next);
+                    }
+
+                    if (hit) matchedEntities++;
+                }
+                catch (Exception ex)
+                {
+                    failed++;
+                    if (errors.Count < 10) errors.Add(ent.Handle.ToString() + ": " + ex.Message);
+                }
+            }
+
+            var result = new JObject
+            {
+                ["dry_run"] = dryRun,
+                ["applied"] = !dryRun,
+                ["matched_entities"] = matchedEntities,
+                ["changed_texts"] = changedTexts,
+                ["failed"] = failed,
+                ["samples"] = samples,
+                ["errors"] = errors
+            };
+            if (dryRun)
+                result["note"] = "这只是预览，图纸没有任何改动。确认数量和样例无误后，用 dry_run=false 且 confirm=true 再调用一次才会真正写入。";
+            return result;
+        }
+
+        /// <summary>实体里可替换的文字槽位。limitReached 时只读打开，避免预览阶段产生写锁。</summary>
+        private static List<TextSlot> TextSlots(Entity ent, Transaction tr, bool forWrite)
+        {
+            var list = new List<TextSlot>();
+            var mode = forWrite ? OpenMode.ForWrite : OpenMode.ForRead;
+
+            var t = ent as DBText;
+            if (t != null)
+            {
+                list.Add(new TextSlot { Old = t.TextString, Set = v => t.TextString = v });
+                return list;
+            }
+
+            var mt = ent as MText;
+            if (mt != null)
+            {
+                // MText.Text 是只读的，只有 Contents 可写；Contents 可能含 \fSimSun|b0 这类格式码，
+                // 所以匹配按完全一致或子串，替换只动匹配到的那一段，格式码原样保留。
+                list.Add(new TextSlot { Old = mt.Contents, Set = v => mt.Contents = v });
+                return list;
+            }
+
+            var ar = ent as AttributeReference;
+            if (ar != null)
+            {
+                list.Add(new TextSlot { Old = ar.TextString, Set = v => ar.TextString = v });
+                return list;
+            }
+
+            var br = ent as BlockReference;
+            if (br != null)
+            {
+                foreach (ObjectId aid in br.AttributeCollection)
+                {
+                    var at = tr.GetObject(aid, mode, false) as AttributeReference;
+                    if (at == null) continue;
+                    var captured = at;
+                    list.Add(new TextSlot { Old = captured.TextString, Set = v => captured.TextString = v });
+                }
+            }
+
+            return list;
+        }
+
+        /// <summary>不匹配返回 null；匹配返回替换后的文本。</summary>
+        private static string ApplyReplace(string old, string find, string repl, bool substring, StringComparison cmp)
+        {
+            if (old == null) return null;
+
+            // 精确匹配：忽略首尾空白（MText 常见结尾换行）
+            if (!substring)
+                return string.Equals(old.Trim(), find.Trim(), cmp) ? repl : null;
+
+            if (old.IndexOf(find, cmp) < 0) return null;
+
+            // 手写替换，避免 Regex 特殊字符（块名、编码里常见 - . ( )）出问题
+            var sb = new StringBuilder(old.Length + 16);
+            int i = 0;
+            while (true)
+            {
+                int j = old.IndexOf(find, i, cmp);
+                if (j < 0) { sb.Append(old, i, old.Length - i); break; }
+                sb.Append(old, i, j - i);
+                sb.Append(repl);
+                i = j + find.Length;
+                if (i > old.Length) break;
+            }
+            return sb.ToString();
+        }
+
+        private static string Clip(string s)
+        {
+            if (s == null) return null;
+            s = s.Replace("\r", " ").Replace("\n", " ");
+            return s.Length <= 60 ? s : s.Substring(0, 60) + "…";
+        }
+
+        private sealed class TextSlot
+        {
+            public string Old;
+            public Action<string> Set;
+        }
+    }
+}

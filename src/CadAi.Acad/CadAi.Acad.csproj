@@ -1,0 +1,82 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net472;net8.0-windows</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>CadAi.Acad</AssemblyName>
+    <RootNamespace>CadAi.Acad</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <!--
+    AutoCAD 托管程序集有两个来源，二选一：
+
+    【默认】NuGet 官方包 AutoCAD.NET —— 机器上不需要装任何 AutoCAD，restore 自动搞定。
+      net472 目标用 20.0.1（= AutoCAD 2015 的 API，故意取最低版本）
+      net8   目标用 25.1.1（= AutoCAD 2026）
+
+    【可选】-p:AcadDir="<某版 CAD 安装目录>" —— 用那里现成的 acdbmgd 等，便于对着真实安装验证。
+
+    为什么 net472 故意用 2015 的 API：Autodesk 的 acdbmgd/acmgd/accoremgd/AcWindows 都不是强名称
+    程序集，CLR 绑定时只认简单名称、不校验版本号。所以用最低版本的 API 编译，向上能一直绑到
+    新版宿主；反过来（用新 API 编、跑老宿主）会 MissingMethodException。
+    实测：20.0.1 编出的包在 AutoCAD 2026（acdbmgd 25.1）上 NETLOAD / 读 / 写全部正常。
+  -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net472'">
+    <AcadSdkVersion Condition="'$(AcadSdkVersion)' == ''">20.0.1</AcadSdkVersion>
+    <DefineConstants>$(DefineConstants);ACAD_NETFX</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0-windows'">
+    <!-- 25.1.0 = AutoCAD 2026 初版（net8）。注意 25.1.1 是 2026.1.2 的 .NET 10 版，只带 net10.0 资产，net8 用不了 -->
+    <AcadSdkVersion Condition="'$(AcadSdkVersion)' == ''">25.1.0</AcadSdkVersion>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Net.Http" />
+    <!-- 读 xlsx：解 zip + 解析 XML -->
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Xml.Linq" />
+  </ItemGroup>
+
+  <!-- 本地安装目录模式：显式给了 AcadDir 才用。Private=false 必须，否则会把 acdbmgd 复制到输出目录，与 AutoCAD 自带的冲突 -->
+  <ItemGroup Condition="'$(AcadDir)' != ''">
+    <Reference Include="acdbmgd">
+      <HintPath>$(AcadDir)\acdbmgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="acmgd">
+      <HintPath>$(AcadDir)\acmgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="accoremgd">
+      <HintPath>$(AcadDir)\accoremgd.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- PaletteSet 在 AcWindows.dll 里 -->
+    <Reference Include="AcWindows">
+      <HintPath>$(AcadDir)\AcWindows.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- 默认模式：NuGet 官方包。ExcludeAssets=runtime 保证 acdbmgd 等不会被带进输出目录 -->
+  <ItemGroup Condition="'$(AcadDir)' == ''">
+    <PackageReference Include="AutoCAD.NET" Version="$(AcadSdkVersion)" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3351.48" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CadAi.Core\CadAi.Core.csproj" />
+  </ItemGroup>
+
+</Project>

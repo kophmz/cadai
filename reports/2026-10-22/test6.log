@@ -1,0 +1,58 @@
+[实例] port=7652  tool通道=True
+[路径] E:\dsh\CADAICHUAN\scratch\batch_01.dwg
+
+1) new_drawing（走 CADAI_DOCOP 命令通道，默认模板应给毫米图）
+  PASS  created=true
+  PASS  单位 Millimeters
+
+1b) new_from_template（复制模板 + 打开）
+  PASS  复制并打开成功
+  PASS  模板来源已记录
+
+2) draw_entities（5 个圆）
+  PASS  draw_entities created=5
+
+3) save_drawing 不带 confirm → 只应预览
+  PASS  预览不写盘
+
+4) save_drawing confirm=true → 真落盘
+  PASS  saved=true
+  PASS  文件真的存在
+  PASS  文件大小 > 10KB
+
+5) close_drawing 不给参数 → 应报错（防止模态框）
+  PASS  缺参数被拒
+
+6) close_drawing discard=true → 关掉
+  PASS  closed=true
+
+7) open_drawing 重新打开
+  PASS  opened=true
+  PASS  回传文件名正确
+
+8) 打开后读图，应是 5 个圆 + BATCH-TEST 图层
+  PASS  modelspace_total=5
+  PASS  图层 BATCH-TEST 在
+
+9) 重复 open 同一张图 → 不重复开
+  PASS  already_open=true
+
+10) close_drawing 带 path 另存再关
+  PASS  closed=true
+  PASS  另存文件存在
+
+11) open 不存在的路径 → 明确报错
+  PASS  报错
+
+12) 批量循环：3 张图 建 → 画 → 存盘关图 → 再统一读回
+  FAIL  batch_10 建/画/存/关
+        {"new": {"opened": true, "file": "E:\\dsh\\CADAICHUAN\\scratch\\batch_10.dwg", "read_only": false, "units": "Millimeters", "title": "E:\\dsh\\CADAICHUAN\\scratch\\batch_10.dwg"}, "draw": {"created": 2, "failed": 0, "handles": ["2CF", "2D0"], "errors": []}, "close": {"error": "保存失败：eFilerError"}}
+  FAIL  batch_11 建/画/存/关
+        {"new": {"opened": true, "file": "E:\\dsh\\CADAICHUAN\\scratch\\batch_11.dwg", "read_only": false, "units": "Millimeters", "title": "E:\\dsh\\CADAICHUAN\\scratch\\batch_11.dwg"}, "draw": {"created": 3, "failed": 0, "handles": ["2CF", "2D0", "2D1"], "errors": []}, "close": {"error": "保存失败：eFilerError"}}
+  FAIL  batch_12 建/画/存/关
+        {"new": {"opened": true, "file": "E:\\dsh\\CADAICHUAN\\scratch\\batch_12.dwg", "read_only": false, "units": "Millimeters", "title": "E:\\dsh\\CADAICHUAN\\scratch\\batch_12.dwg"}, "draw": {"created": 4, "failed": 0, "handles": ["2CF", "2D0", "2D1", "2D2"], "errors": []}, "close": {"error": "保存失败：eFilerError"}}
+  PASS  batch_10.dwg 读回 2 个实体
+  PASS  batch_11.dwg 读回 3 个实体
+  PASS  batch_12.dwg 读回 4 个实体
+
+3 项失败

@@ -1,0 +1,1211 @@
+[
+  {
+    "file": "003标准横断面.dwg",
+    "path": "E:\\dsh\\CADAICHUAN\\delegated\\003标准横断面.dwg",
+    "ok": true,
+    "error": null,
+    "text": "我先打开图纸，然后读取图纸概览。{\"file\":\"003标准横断面.dwg\",\"entities_before\":2398,\"layers_before\":47,\"blocks_before\":36,\"turned_on\":0,\"thawed\":0,\"unlocked\":0,\"purged\":129,\"units_after\":\"mm\",\"entities_after\":2398,\"saved\":true,\"closed\":true,\"ok\":true}",
+    "data": {
+      "file": "003标准横断面.dwg",
+      "entities_before": 2398,
+      "layers_before": 47,
+      "blocks_before": 36,
+      "turned_on": 0,
+      "thawed": 0,
+      "unlocked": 0,
+      "purged": 129,
+      "units_after": "mm",
+      "entities_after": 2398,
+      "saved": true,
+      "closed": true,
+      "ok": true
+    },
+    "trace": [
+      {
+        "name": "open_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/003标准横断面.dwg"
+        },
+        "ok": true,
+        "ms": 3704,
+        "preview": "{\"opened\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\003标准横断面.dwg\",\"read_only\":false,\"units\":\"Millimeters\",\"title\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\003标准横断面.dwg\"}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 117,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\003标准横断面.dwg\",\"units\":\"Millimeters\",\"modelspace_total\":2398,\"by_type\":[{\"type\":\"LINE\",\"count\":2316},{\"type\":\"TEXT\",\"count\":23},{\"type\":\"INSERT\",\"count\":9},{\"type\":\"LWPOLYLINE\",\"count\":9},{\"type\":\"MTE…"
+      },
+      {
+        "name": "set_layer_state",
+        "args": {
+          "on": true,
+          "frozen": false,
+          "locked": false
+        },
+        "ok": true,
+        "ms": 10,
+        "preview": "{\"matched\":28,\"turned_on\":0,\"thawed\":0,\"unlocked\":0,\"skipped\":3,\"layers_changed\":[],\"note\":\"只改了图层开关状态，没有动实体；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {},
+        "ok": true,
+        "ms": 14,
+        "preview": "{\"will_purge\":false,\"candidates\":{\"block_definitions\":28,\"layers\":28,\"styles\":27,\"linetypes\":38},\"note\":\"这是预览，还没清。确认后同样的参数再调一次并传 confirm=true。实际能清多少由 CAD 判定（被引用的不会动）。\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 24,
+        "preview": "{\"purged\":129,\"rounds\":\"第1轮 候选121 清掉43；第2轮 候选121 清掉43；第3轮 候选121 清掉43；\",\"block_definitions_left\":36,\"layers_left\":31,\"note\":\"只清命名对象，没有动几何；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "set_units",
+        "args": {
+          "units": "mm"
+        },
+        "ok": true,
+        "ms": 27,
+        "preview": "{\"units_before\":4,\"units_after\":4,\"changed\":false,\"note\":\"只改了 INSUNITS；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "save_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/003标准横断面.dwg",
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 586,
+        "preview": "{\"saved\":true,\"path\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\003标准横断面.dwg\",\"overwrite\":false,\"same_file\":true,\"bytes\":369117}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 288,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\003标准横断面.dwg\",\"units\":\"Millimeters\",\"modelspace_total\":2398,\"by_type\":[{\"type\":\"LINE\",\"count\":2316},{\"type\":\"TEXT\",\"count\":23},{\"type\":\"INSERT\",\"count\":9},{\"type\":\"LWPOLYLINE\",\"count\":9},{\"type\":\"MTE…"
+      },
+      {
+        "name": "close_drawing",
+        "args": {
+          "discard": true
+        },
+        "ok": true,
+        "ms": 375,
+        "preview": "{\"closed\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\003标准横断面.dwg\",\"saved_to\":null,\"discarded\":true,\"active_file_after\":\"(已切换，下一次调用会重新读取)\"}"
+      }
+    ],
+    "ms": 18113
+  },
+  {
+    "file": "6.综合管线.dwg",
+    "path": "E:\\dsh\\CADAICHUAN\\delegated\\6.综合管线.dwg",
+    "ok": true,
+    "error": null,
+    "text": "{\"file\":\"6.综合管线.dwg\",\"entities_before\":4042,\"layers_before\":74,\"blocks_before\":27,\"turned_on\":4,\"thawed\":0,\"unlocked\":0,\"purged\":249,\"units_after\":\"mm\",\"entities_after\":4042,\"saved\":true,\"closed\":true,\"ok\":true}",
+    "data": {
+      "file": "6.综合管线.dwg",
+      "entities_before": 4042,
+      "layers_before": 74,
+      "blocks_before": 27,
+      "turned_on": 4,
+      "thawed": 0,
+      "unlocked": 0,
+      "purged": 249,
+      "units_after": "mm",
+      "entities_after": 4042,
+      "saved": true,
+      "closed": true,
+      "ok": true
+    },
+    "trace": [
+      {
+        "name": "open_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/6.综合管线.dwg",
+          "readonly": false
+        },
+        "ok": true,
+        "ms": 2712,
+        "preview": "{\"opened\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\6.综合管线.dwg\",\"read_only\":false,\"units\":\"Undefined\",\"title\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\6.综合管线.dwg\"}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 228,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\6.综合管线.dwg\",\"units\":\"Undefined\",\"modelspace_total\":4042,\"by_type\":[{\"type\":\"LINE\",\"count\":1484},{\"type\":\"INSERT\",\"count\":1070},{\"type\":\"POINT\",\"count\":1063},{\"type\":\"TEXT\",\"count\":322},{\"type\":\"LWPOL…"
+      },
+      {
+        "name": "set_layer_state",
+        "args": {
+          "frozen": false,
+          "locked": false,
+          "on": true
+        },
+        "ok": true,
+        "ms": 17,
+        "preview": "{\"matched\":72,\"turned_on\":4,\"thawed\":0,\"unlocked\":0,\"skipped\":2,\"layers_changed\":[\"LAKD\",\"LADL\",\"LANAME\",\"DXT\"],\"note\":\"只改了图层开关状态，没有动实体；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {},
+        "ok": true,
+        "ms": 2,
+        "preview": "{\"will_purge\":false,\"candidates\":{\"block_definitions\":27,\"layers\":72,\"styles\":16,\"linetypes\":35},\"note\":\"这是预览，还没清。确认后同样的参数再调一次并传 confirm=true。实际能清多少由 CAD 判定（被引用的不会动）。\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 226,
+        "preview": "{\"purged\":249,\"rounds\":\"第1轮 候选150 清掉83；第2轮 候选150 清掉83；第3轮 候选150 清掉83；\",\"block_definitions_left\":27,\"layers_left\":74,\"note\":\"只清命名对象，没有动几何；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "set_units",
+        "args": {
+          "units": "mm"
+        },
+        "ok": true,
+        "ms": 69,
+        "preview": "{\"units_before\":0,\"units_after\":4,\"changed\":true,\"note\":\"只改了 INSUNITS；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "save_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/6.综合管线.dwg",
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 589,
+        "preview": "{\"saved\":true,\"path\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\6.综合管线.dwg\",\"overwrite\":false,\"same_file\":true,\"bytes\":311813}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 184,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\6.综合管线.dwg\",\"units\":\"Millimeters\",\"modelspace_total\":4042,\"by_type\":[{\"type\":\"LINE\",\"count\":1484},{\"type\":\"INSERT\",\"count\":1070},{\"type\":\"POINT\",\"count\":1063},{\"type\":\"TEXT\",\"count\":322},{\"type\":\"LWP…"
+      },
+      {
+        "name": "close_drawing",
+        "args": {
+          "discard": true
+        },
+        "ok": true,
+        "ms": 489,
+        "preview": "{\"closed\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\6.综合管线.dwg\",\"saved_to\":null,\"discarded\":true,\"active_file_after\":\"(已切换，下一次调用会重新读取)\"}"
+      }
+    ],
+    "ms": 17276
+  },
+  {
+    "file": "B18151S-T0401-03 站区边坡及进站道路布置图_t7_t3.dwg",
+    "path": "E:\\dsh\\CADAICHUAN\\delegated\\B18151S-T0401-03 站区边坡及进站道路布置图_t7_t3.dwg",
+    "ok": true,
+    "error": null,
+    "text": "{\"file\":\"B18151S-T0401-03 站区边坡及进站道路布置图_t7_t3.dwg\",\"entities_before\":627,\"layers_before\":68,\"blocks_before\":147,\"turned_on\":0,\"thawed\":0,\"unlocked\":0,\"purged\":444,\"units_after\":\"mm\",\"entities_after\":627,\"saved\":true,\"closed\":true,\"ok\":true,\"blocks_note\":\"原始 block 列表被截断，147 = 清理后剩余 109 + 本轮清掉的块定义候选 38\"}",
+    "data": {
+      "file": "B18151S-T0401-03 站区边坡及进站道路布置图_t7_t3.dwg",
+      "entities_before": 627,
+      "layers_before": 68,
+      "blocks_before": 147,
+      "turned_on": 0,
+      "thawed": 0,
+      "unlocked": 0,
+      "purged": 444,
+      "units_after": "mm",
+      "entities_after": 627,
+      "saved": true,
+      "closed": true,
+      "ok": true,
+      "blocks_note": "原始 block 列表被截断，147 = 清理后剩余 109 + 本轮清掉的块定义候选 38"
+    },
+    "trace": [
+      {
+        "name": "open_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/B18151S-T0401-03 站区边坡及进站道路布置图_t7_t3.dwg"
+        },
+        "ok": true,
+        "ms": 2819,
+        "preview": "{\"opened\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0401-03 站区边坡及进站道路布置图_t7_t3.dwg\",\"read_only\":false,\"units\":\"Undefined\",\"title\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0401-03 站区边坡及进站道路布置图_t7_t3.dwg\"}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 13,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0401-03 站区边坡及进站道路布置图_t7_t3.dwg\",\"units\":\"Undefined\",\"modelspace_total\":627,\"by_type\":[{\"type\":\"LWPOLYLINE\",\"count\":197},{\"type\":\"LINE\",\"count\":182},{\"type\":\"TEXT\",\"count\":140},{\"type\":\"DIMEN…"
+      },
+      {
+        "name": "set_layer_state",
+        "args": {
+          "on": true,
+          "frozen": false,
+          "locked": false
+        },
+        "ok": true,
+        "ms": 8,
+        "preview": "{\"matched\":66,\"turned_on\":0,\"thawed\":0,\"unlocked\":0,\"skipped\":2,\"layers_changed\":[],\"note\":\"只改了图层开关状态，没有动实体；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {},
+        "ok": true,
+        "ms": 234,
+        "preview": "{\"will_purge\":false,\"candidates\":{\"block_definitions\":38,\"layers\":66,\"styles\":22,\"linetypes\":26},\"note\":\"这是预览，还没清。确认后同样的参数再调一次并传 confirm=true。实际能清多少由 CAD 判定（被引用的不会动）。\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 518,
+        "preview": "{\"purged\":444,\"rounds\":\"第1轮 候选152 清掉148；第2轮 候选152 清掉148；第3轮 候选152 清掉148；\",\"block_definitions_left\":109,\"layers_left\":68,\"note\":\"只清命名对象，没有动几何；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "set_units",
+        "args": {
+          "units": "mm"
+        },
+        "ok": true,
+        "ms": 18,
+        "preview": "{\"units_before\":0,\"units_after\":4,\"changed\":true,\"note\":\"只改了 INSUNITS；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "save_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/B18151S-T0401-03 站区边坡及进站道路布置图_t7_t3.dwg",
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 355,
+        "preview": "{\"saved\":true,\"path\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0401-03 站区边坡及进站道路布置图_t7_t3.dwg\",\"overwrite\":false,\"same_file\":true,\"bytes\":3971440}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 142,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0401-03 站区边坡及进站道路布置图_t7_t3.dwg\",\"units\":\"Millimeters\",\"modelspace_total\":627,\"by_type\":[{\"type\":\"LWPOLYLINE\",\"count\":197},{\"type\":\"LINE\",\"count\":182},{\"type\":\"TEXT\",\"count\":140},{\"type\":\"DIM…"
+      },
+      {
+        "name": "close_drawing",
+        "args": {
+          "discard": true
+        },
+        "ok": true,
+        "ms": 411,
+        "preview": "{\"closed\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0401-03 站区边坡及进站道路布置图_t7_t3.dwg\",\"saved_to\":null,\"discarded\":true,\"active_file_after\":\"(已切换，下一次调用会重新读取)\"}"
+      }
+    ],
+    "ms": 21247
+  },
+  {
+    "file": "B18151S-T0402-02 总体规划图_t3.dwg",
+    "path": "E:\\dsh\\CADAICHUAN\\delegated\\B18151S-T0402-02 总体规划图_t3.dwg",
+    "ok": true,
+    "error": null,
+    "text": "{\"file\":\"B18151S-T0402-02 总体规划图_t3.dwg\",\"entities_before\":587,\"layers_before\":82,\"blocks_before\":118,\"turned_on\":0,\"thawed\":0,\"unlocked\":0,\"purged\":531,\"units_after\":\"mm\",\"entities_after\":587,\"saved\":true,\"closed\":true,\"ok\":true}",
+    "data": {
+      "file": "B18151S-T0402-02 总体规划图_t3.dwg",
+      "entities_before": 587,
+      "layers_before": 82,
+      "blocks_before": 118,
+      "turned_on": 0,
+      "thawed": 0,
+      "unlocked": 0,
+      "purged": 531,
+      "units_after": "mm",
+      "entities_after": 587,
+      "saved": true,
+      "closed": true,
+      "ok": true
+    },
+    "trace": [
+      {
+        "name": "open_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/B18151S-T0402-02 总体规划图_t3.dwg"
+        },
+        "ok": true,
+        "ms": 3077,
+        "preview": "{\"opened\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0402-02 总体规划图_t3.dwg\",\"read_only\":false,\"units\":\"Undefined\",\"title\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0402-02 总体规划图_t3.dwg\"}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 17,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0402-02 总体规划图_t3.dwg\",\"units\":\"Undefined\",\"modelspace_total\":587,\"by_type\":[{\"type\":\"LWPOLYLINE\",\"count\":216},{\"type\":\"LINE\",\"count\":153},{\"type\":\"TEXT\",\"count\":110},{\"type\":\"DIMENSION\",\"cou…"
+      },
+      {
+        "name": "set_layer_state",
+        "args": {
+          "on": true,
+          "frozen": false,
+          "locked": false
+        },
+        "ok": true,
+        "ms": 458,
+        "preview": "{\"matched\":80,\"turned_on\":0,\"thawed\":0,\"unlocked\":0,\"skipped\":2,\"layers_changed\":[],\"note\":\"只改了图层开关状态，没有动实体；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {},
+        "ok": true,
+        "ms": 310,
+        "preview": "{\"will_purge\":false,\"candidates\":{\"block_definitions\":47,\"layers\":80,\"styles\":23,\"linetypes\":29},\"note\":\"这是预览，还没清。确认后同样的参数再调一次并传 confirm=true。实际能清多少由 CAD 判定（被引用的不会动）。\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 108,
+        "preview": "{\"purged\":531,\"rounds\":\"第1轮 候选179 清掉177；第2轮 候选179 清掉177；第3轮 候选179 清掉177；\",\"block_definitions_left\":118,\"layers_left\":82,\"note\":\"只清命名对象，没有动几何；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "set_units",
+        "args": {
+          "units": "mm"
+        },
+        "ok": true,
+        "ms": 241,
+        "preview": "{\"units_before\":0,\"units_after\":4,\"changed\":true,\"note\":\"只改了 INSUNITS；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "save_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/B18151S-T0402-02 总体规划图_t3.dwg",
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 688,
+        "preview": "{\"saved\":true,\"path\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0402-02 总体规划图_t3.dwg\",\"overwrite\":false,\"same_file\":true,\"bytes\":4217017}"
+      },
+      {
+        "name": "close_drawing",
+        "args": {
+          "discard": true
+        },
+        "ok": true,
+        "ms": 566,
+        "preview": "{\"closed\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0402-02 总体规划图_t3.dwg\",\"saved_to\":null,\"discarded\":true,\"active_file_after\":\"(已切换，下一次调用会重新读取)\"}"
+      }
+    ],
+    "ms": 20775
+  },
+  {
+    "file": "B18151S-T0402-03 土建站内总平面布置图(方案一)_t3.dwg",
+    "path": "E:\\dsh\\CADAICHUAN\\delegated\\B18151S-T0402-03 土建站内总平面布置图(方案一)_t3.dwg",
+    "ok": true,
+    "error": null,
+    "text": "{\"file\":\"B18151S-T0402-03 土建站内总平面布置图(方案一)_t3.dwg\",\"entities_before\":1125,\"layers_before\":43,\"blocks_before\":143,\"turned_on\":0,\"thawed\":0,\"unlocked\":0,\"purged\":264,\"units_after\":\"mm\",\"entities_after\":1125,\"saved\":true,\"closed\":true,\"ok\":true,\"purge_note\":\"purge_unused 报告清除 264（3 轮各 88），但清理前后图层数仍为 43、块定义数仍为 143，实际可能未真正清除，建议复核；blocks_before=143 为 get_drawing_info 返回列表可见条数（blocks_truncated=true，真实块定义数可能更多）\"}",
+    "data": {
+      "file": "B18151S-T0402-03 土建站内总平面布置图(方案一)_t3.dwg",
+      "entities_before": 1125,
+      "layers_before": 43,
+      "blocks_before": 143,
+      "turned_on": 0,
+      "thawed": 0,
+      "unlocked": 0,
+      "purged": 264,
+      "units_after": "mm",
+      "entities_after": 1125,
+      "saved": true,
+      "closed": true,
+      "ok": true,
+      "purge_note": "purge_unused 报告清除 264（3 轮各 88），但清理前后图层数仍为 43、块定义数仍为 143，实际可能未真正清除，建议复核；blocks_before=143 为 get_drawing_info 返回列表可见条数（blocks_truncated=true，真实块定义数可能更多）"
+    },
+    "trace": [
+      {
+        "name": "open_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/B18151S-T0402-03 土建站内总平面布置图(方案一)_t3.dwg"
+        },
+        "ok": true,
+        "ms": 2824,
+        "preview": "{\"opened\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0402-03 土建站内总平面布置图(方案一)_t3.dwg\",\"read_only\":false,\"units\":\"Undefined\",\"title\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0402-03 土建站内总平面布置图(方案一)_t3.dwg\"}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 38,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0402-03 土建站内总平面布置图(方案一)_t3.dwg\",\"units\":\"Undefined\",\"modelspace_total\":1125,\"by_type\":[{\"type\":\"TEXT\",\"count\":425},{\"type\":\"LINE\",\"count\":406},{\"type\":\"LWPOLYLINE\",\"count\":116},{\"type\":\"DIME…"
+      },
+      {
+        "name": "set_layer_state",
+        "args": {
+          "on": true,
+          "frozen": false,
+          "locked": false
+        },
+        "ok": true,
+        "ms": 0,
+        "preview": "{\"matched\":40,\"turned_on\":0,\"thawed\":0,\"unlocked\":0,\"skipped\":3,\"layers_changed\":[],\"note\":\"只改了图层开关状态，没有动实体；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {},
+        "ok": true,
+        "ms": 417,
+        "preview": "{\"will_purge\":false,\"candidates\":{\"block_definitions\":28,\"layers\":40,\"styles\":19,\"linetypes\":5},\"note\":\"这是预览，还没清。确认后同样的参数再调一次并传 confirm=true。实际能清多少由 CAD 判定（被引用的不会动）。\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 492,
+        "preview": "{\"purged\":264,\"rounds\":\"第1轮 候选92 清掉88；第2轮 候选92 清掉88；第3轮 候选92 清掉88；\",\"block_definitions_left\":143,\"layers_left\":43,\"note\":\"只清命名对象，没有动几何；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "set_units",
+        "args": {
+          "units": "mm"
+        },
+        "ok": true,
+        "ms": 211,
+        "preview": "{\"units_before\":0,\"units_after\":4,\"changed\":true,\"note\":\"只改了 INSUNITS；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 76,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0402-03 土建站内总平面布置图(方案一)_t3.dwg\",\"units\":\"Millimeters\",\"modelspace_total\":1125,\"by_type\":[{\"type\":\"TEXT\",\"count\":425},{\"type\":\"LINE\",\"count\":406},{\"type\":\"LWPOLYLINE\",\"count\":116},{\"type\":\"DI…"
+      },
+      {
+        "name": "save_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/B18151S-T0402-03 土建站内总平面布置图(方案一)_t3.dwg",
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 470,
+        "preview": "{\"saved\":true,\"path\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0402-03 土建站内总平面布置图(方案一)_t3.dwg\",\"overwrite\":false,\"same_file\":true,\"bytes\":213336}"
+      },
+      {
+        "name": "close_drawing",
+        "args": {
+          "discard": true
+        },
+        "ok": true,
+        "ms": 360,
+        "preview": "{\"closed\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\B18151S-T0402-03 土建站内总平面布置图(方案一)_t3.dwg\",\"saved_to\":null,\"discarded\":true,\"active_file_after\":\"(已切换，下一次调用会重新读取)\"}"
+      }
+    ],
+    "ms": 21905
+  },
+  {
+    "file": "DL-08-道路标准横断面图.dwg",
+    "path": "E:\\dsh\\CADAICHUAN\\delegated\\DL-08-道路标准横断面图.dwg",
+    "ok": true,
+    "error": null,
+    "text": "{\"file\":\"DL-08-道路标准横断面图.dwg\",\"entities_before\":176,\"layers_before\":59,\"blocks_before\":88,\"turned_on\":2,\"thawed\":0,\"unlocked\":0,\"purged\":216,\"units_after\":\"mm\",\"entities_after\":176,\"saved\":true,\"closed\":true,\"ok\":true}",
+    "data": {
+      "file": "DL-08-道路标准横断面图.dwg",
+      "entities_before": 176,
+      "layers_before": 59,
+      "blocks_before": 88,
+      "turned_on": 2,
+      "thawed": 0,
+      "unlocked": 0,
+      "purged": 216,
+      "units_after": "mm",
+      "entities_after": 176,
+      "saved": true,
+      "closed": true,
+      "ok": true
+    },
+    "trace": [
+      {
+        "name": "open_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/DL-08-道路标准横断面图.dwg"
+        },
+        "ok": true,
+        "ms": 2730,
+        "preview": "{\"opened\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\DL-08-道路标准横断面图.dwg\",\"read_only\":false,\"units\":\"Undefined\",\"title\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\DL-08-道路标准横断面图.dwg\"}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 7,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\DL-08-道路标准横断面图.dwg\",\"units\":\"Undefined\",\"modelspace_total\":176,\"by_type\":[{\"type\":\"LINE\",\"count\":102},{\"type\":\"INSERT\",\"count\":29},{\"type\":\"TEXT\",\"count\":23},{\"type\":\"DIMENSION\",\"count\":9},{\"type\":\"L…"
+      },
+      {
+        "name": "set_layer_state",
+        "args": {
+          "on": true,
+          "frozen": false,
+          "locked": false
+        },
+        "ok": true,
+        "ms": 177,
+        "preview": "{\"matched\":56,\"turned_on\":2,\"thawed\":0,\"unlocked\":0,\"skipped\":3,\"layers_changed\":[\"自然地形\",\"设计地形\"],\"note\":\"只改了图层开关状态，没有动实体；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {},
+        "ok": true,
+        "ms": 108,
+        "preview": "{\"will_purge\":false,\"candidates\":{\"block_definitions\":32,\"layers\":56,\"styles\":36,\"linetypes\":39},\"note\":\"这是预览，还没清。确认后同样的参数再调一次并传 confirm=true。实际能清多少由 CAD 判定（被引用的不会动）。\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 272,
+        "preview": "{\"purged\":216,\"rounds\":\"第1轮 候选163 清掉72；第2轮 候选163 清掉72；第3轮 候选163 清掉72；\",\"block_definitions_left\":88,\"layers_left\":59,\"note\":\"只清命名对象，没有动几何；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "set_units",
+        "args": {
+          "units": "mm"
+        },
+        "ok": true,
+        "ms": 62,
+        "preview": "{\"units_before\":0,\"units_after\":4,\"changed\":true,\"note\":\"只改了 INSUNITS；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "save_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/DL-08-道路标准横断面图.dwg",
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 617,
+        "preview": "{\"saved\":true,\"path\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\DL-08-道路标准横断面图.dwg\",\"overwrite\":false,\"same_file\":true,\"bytes\":1564175}"
+      },
+      {
+        "name": "get_entities_stats",
+        "args": {},
+        "ok": true,
+        "ms": 112,
+        "preview": "{\"total_entities\":176,\"by_type\":[{\"type\":\"LINE\",\"count\":102},{\"type\":\"INSERT\",\"count\":29},{\"type\":\"TEXT\",\"count\":23},{\"type\":\"DIMENSION\",\"count\":9},{\"type\":\"LWPOLYLINE\",\"count\":6,\"area_sum\":468689.9985,\"area_avg\":117172.4996,\"area_min\":9446…"
+      },
+      {
+        "name": "close_drawing",
+        "args": {
+          "discard": true
+        },
+        "ok": true,
+        "ms": 415,
+        "preview": "{\"closed\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\DL-08-道路标准横断面图.dwg\",\"saved_to\":null,\"discarded\":true,\"active_file_after\":\"(已切换，下一次调用会重新读取)\"}"
+      }
+    ],
+    "ms": 18709
+  },
+  {
+    "file": "PS04、06雨水总体布置图及汇水总图.dwg",
+    "path": "E:\\dsh\\CADAICHUAN\\delegated\\PS04、06雨水总体布置图及汇水总图.dwg",
+    "ok": true,
+    "error": null,
+    "text": "{\"file\":\"PS04、06雨水总体布置图及汇水总图.dwg\",\"entities_before\":14662,\"layers_before\":112,\"blocks_before\":null,\"turned_on\":10,\"thawed\":7,\"unlocked\":2,\"purged\":345,\"units_after\":\"mm\",\"entities_after\":14662,\"saved\":true,\"closed\":true,\"ok\":true,\"blocks_note\":\"get_drawing_info 的返回因图层列表过长被截断，块定义数量未取到；purge 后工具回报 block_definitions_left=144、layers_left=115\"}",
+    "data": {
+      "file": "PS04、06雨水总体布置图及汇水总图.dwg",
+      "entities_before": 14662,
+      "layers_before": 112,
+      "blocks_before": null,
+      "turned_on": 10,
+      "thawed": 7,
+      "unlocked": 2,
+      "purged": 345,
+      "units_after": "mm",
+      "entities_after": 14662,
+      "saved": true,
+      "closed": true,
+      "ok": true,
+      "blocks_note": "get_drawing_info 的返回因图层列表过长被截断，块定义数量未取到；purge 后工具回报 block_definitions_left=144、layers_left=115"
+    },
+    "trace": [
+      {
+        "name": "open_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/PS04、06雨水总体布置图及汇水总图.dwg"
+        },
+        "ok": true,
+        "ms": 3519,
+        "preview": "{\"opened\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS04、06雨水总体布置图及汇水总图.dwg\",\"read_only\":false,\"units\":\"Undefined\",\"title\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS04、06雨水总体布置图及汇水总图.dwg\"}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 115,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS04、06雨水总体布置图及汇水总图.dwg\",\"units\":\"Undefined\",\"modelspace_total\":14662,\"by_type\":[{\"type\":\"LWPOLYLINE\",\"count\":8998},{\"type\":\"LINE\",\"count\":4176},{\"type\":\"ARC\",\"count\":904},{\"type\":\"INSERT\",\"count\":15…"
+      },
+      {
+        "name": "set_layer_state",
+        "args": {
+          "on": true,
+          "frozen": false,
+          "locked": false
+        },
+        "ok": true,
+        "ms": 9,
+        "preview": "{\"matched\":112,\"turned_on\":10,\"thawed\":7,\"unlocked\":2,\"skipped\":3,\"layers_changed\":[\"xpdx\",\"桩号_未命名道路\",\"非机动车道\",\"标线\",\"人行过街边线\",\"1桩号\",\"规划线\",\"交通标线\",\"桩号_纵三路\",\"EI_遮罩\",\"YD-G1-TC\",\"YD-RBA-TC\",\"制图-规划路网\",\"0-dxt\",\"分图框\",\"道路中心线\",\"污水节点\",\"污水主管\",\"迁改通信管\"],\"n…"
+      },
+      {
+        "name": "purge_unused",
+        "args": {},
+        "ok": true,
+        "ms": 452,
+        "preview": "{\"will_purge\":false,\"candidates\":{\"block_definitions\":49,\"layers\":112,\"styles\":26,\"linetypes\":14},\"note\":\"这是预览，还没清。确认后同样的参数再调一次并传 confirm=true。实际能清多少由 CAD 判定（被引用的不会动）。\"}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 364,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS04、06雨水总体布置图及汇水总图.dwg\",\"units\":\"Undefined\",\"modelspace_total\":14662,\"by_type\":[{\"type\":\"LWPOLYLINE\",\"count\":8998},{\"type\":\"LINE\",\"count\":4176},{\"type\":\"ARC\",\"count\":904},{\"type\":\"INSERT\",\"count\":15…"
+      },
+      {
+        "name": "purge_unused",
+        "args": {
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 180,
+        "preview": "{\"purged\":345,\"rounds\":\"第1轮 候选201 清掉115；第2轮 候选201 清掉115；第3轮 候选201 清掉115；\",\"block_definitions_left\":144,\"layers_left\":115,\"note\":\"只清命名对象，没有动几何；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "set_units",
+        "args": {
+          "units": "mm"
+        },
+        "ok": true,
+        "ms": 241,
+        "preview": "{\"units_before\":0,\"units_after\":4,\"changed\":true,\"note\":\"只改了 INSUNITS；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "save_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/PS04、06雨水总体布置图及汇水总图.dwg",
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 298,
+        "preview": "{\"saved\":true,\"path\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS04、06雨水总体布置图及汇水总图.dwg\",\"overwrite\":false,\"same_file\":true,\"bytes\":1686023}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 212,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS04、06雨水总体布置图及汇水总图.dwg\",\"units\":\"Millimeters\",\"modelspace_total\":14662,\"by_type\":[{\"type\":\"LWPOLYLINE\",\"count\":8998},{\"type\":\"LINE\",\"count\":4176},{\"type\":\"ARC\",\"count\":904},{\"type\":\"INSERT\",\"count\":…"
+      },
+      {
+        "name": "close_drawing",
+        "args": {
+          "discard": true
+        },
+        "ok": true,
+        "ms": 344,
+        "preview": "{\"closed\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS04、06雨水总体布置图及汇水总图.dwg\",\"saved_to\":null,\"discarded\":true,\"active_file_after\":\"(已切换，下一次调用会重新读取)\"}"
+      }
+    ],
+    "ms": 27247
+  },
+  {
+    "file": "PS05、07污水总体布置图及汇水总图.dwg",
+    "path": "E:\\dsh\\CADAICHUAN\\delegated\\PS05、07污水总体布置图及汇水总图.dwg",
+    "ok": true,
+    "error": null,
+    "text": "图纸概览返回内容被截断了（图层列表太长），块定义数量没有取到；我先继续执行图层归位。{\"file\":\"PS05、07污水总体布置图及汇水总图.dwg\",\"entities_before\":8706,\"layers_before\":null,\"blocks_before\":null,\"turned_on\":7,\"thawed\":7,\"unlocked\":2,\"purged\":324,\"units_after\":\"mm\",\"entities_after\":8706,\"saved\":true,\"closed\":true,\"ok\":true,\"note\":\"get_drawing_info 返回被截断，layers_before/blocks_before 未取到；set_layer_state 匹配 111 个图层，purge 后剩余 114 图层、148 块定义\"}",
+    "data": {
+      "file": "PS05、07污水总体布置图及汇水总图.dwg",
+      "entities_before": 8706,
+      "layers_before": null,
+      "blocks_before": null,
+      "turned_on": 7,
+      "thawed": 7,
+      "unlocked": 2,
+      "purged": 324,
+      "units_after": "mm",
+      "entities_after": 8706,
+      "saved": true,
+      "closed": true,
+      "ok": true,
+      "note": "get_drawing_info 返回被截断，layers_before/blocks_before 未取到；set_layer_state 匹配 111 个图层，purge 后剩余 114 图层、148 块定义"
+    },
+    "trace": [
+      {
+        "name": "open_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/PS05、07污水总体布置图及汇水总图.dwg"
+        },
+        "ok": true,
+        "ms": 3050,
+        "preview": "{\"opened\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS05、07污水总体布置图及汇水总图.dwg\",\"read_only\":false,\"units\":\"Undefined\",\"title\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS05、07污水总体布置图及汇水总图.dwg\"}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 73,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS05、07污水总体布置图及汇水总图.dwg\",\"units\":\"Undefined\",\"modelspace_total\":8706,\"by_type\":[{\"type\":\"LWPOLYLINE\",\"count\":4688},{\"type\":\"LINE\",\"count\":3034},{\"type\":\"ARC\",\"count\":628},{\"type\":\"ACAD_PROXY_ENTITY\",…"
+      },
+      {
+        "name": "set_layer_state",
+        "args": {
+          "on": true,
+          "frozen": false,
+          "locked": false
+        },
+        "ok": true,
+        "ms": 9,
+        "preview": "{\"matched\":111,\"turned_on\":7,\"thawed\":7,\"unlocked\":2,\"skipped\":3,\"layers_changed\":[\"xpdx\",\"桩号_未命名道路\",\"人行过街边线\",\"规划线\",\"交通标线\",\"桩号_纵三路\",\"EI_遮罩\",\"YD-G1-TC\",\"YD-RBA-TC\",\"制图-规划路网\",\"0-dxt\",\"分图框\",\"道路中心线\",\"雨水节点\",\"雨水主管\",\"废除雨水管\"],\"note\":\"只改了图层开关状态，没有动实…"
+      },
+      {
+        "name": "purge_unused",
+        "args": {},
+        "ok": true,
+        "ms": 4,
+        "preview": "{\"will_purge\":false,\"candidates\":{\"block_definitions\":51,\"layers\":111,\"styles\":26,\"linetypes\":14},\"note\":\"这是预览，还没清。确认后同样的参数再调一次并传 confirm=true。实际能清多少由 CAD 判定（被引用的不会动）。\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 30,
+        "preview": "{\"purged\":324,\"rounds\":\"第1轮 候选202 清掉108；第2轮 候选202 清掉108；第3轮 候选202 清掉108；\",\"block_definitions_left\":148,\"layers_left\":114,\"note\":\"只清命名对象，没有动几何；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "set_units",
+        "args": {
+          "units": "mm"
+        },
+        "ok": true,
+        "ms": 1,
+        "preview": "{\"units_before\":0,\"units_after\":4,\"changed\":true,\"note\":\"只改了 INSUNITS；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "save_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/PS05、07污水总体布置图及汇水总图.dwg",
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 481,
+        "preview": "{\"saved\":true,\"path\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS05、07污水总体布置图及汇水总图.dwg\",\"overwrite\":false,\"same_file\":true,\"bytes\":1170443}"
+      },
+      {
+        "name": "close_drawing",
+        "args": {
+          "discard": true
+        },
+        "ok": true,
+        "ms": 640,
+        "preview": "{\"closed\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS05、07污水总体布置图及汇水总图.dwg\",\"saved_to\":null,\"discarded\":true,\"active_file_after\":\"(已切换，下一次调用会重新读取)\"}"
+      }
+    ],
+    "ms": 14037
+  },
+  {
+    "file": "PS07~11排水平纵及检查井表 -补充物探ST.dwg",
+    "path": "E:\\dsh\\CADAICHUAN\\delegated\\PS07~11排水平纵及检查井表 -补充物探ST.dwg",
+    "ok": true,
+    "error": null,
+    "text": "{\"file\":\"PS07~11排水平纵及检查井表 -补充物探ST.dwg\",\"entities_before\":18414,\"layers_before\":162,\"blocks_before\":null,\"turned_on\":5,\"thawed\":8,\"unlocked\":2,\"purged\":633,\"units_after\":\"mm\",\"entities_after\":18414,\"saved\":true,\"closed\":true,\"ok\":true,\"note\":\"get_drawing_info 的 layers/块定义 列表被截断：layers_before=162 由 set_layer_state（匹配 160 + 跳过 2）与 purge 回报的 layers_left=162 反推；块定义原始数量未取到，purge 时块定义候选 90、清理后剩余 184\"}",
+    "data": {
+      "file": "PS07~11排水平纵及检查井表 -补充物探ST.dwg",
+      "entities_before": 18414,
+      "layers_before": 162,
+      "blocks_before": null,
+      "turned_on": 5,
+      "thawed": 8,
+      "unlocked": 2,
+      "purged": 633,
+      "units_after": "mm",
+      "entities_after": 18414,
+      "saved": true,
+      "closed": true,
+      "ok": true,
+      "note": "get_drawing_info 的 layers/块定义 列表被截断：layers_before=162 由 set_layer_state（匹配 160 + 跳过 2）与 purge 回报的 layers_left=162 反推；块定义原始数量未取到，purge 时块定义候选 90、清理后剩余 184"
+    },
+    "trace": [
+      {
+        "name": "open_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/PS07~11排水平纵及检查井表 -补充物探ST.dwg"
+        },
+        "ok": true,
+        "ms": 3308,
+        "preview": "{\"opened\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS07~11排水平纵及检查井表 -补充物探ST.dwg\",\"read_only\":false,\"units\":\"Undefined\",\"title\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS07~11排水平纵及检查井表 -补充物探ST.dwg\"}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 233,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS07~11排水平纵及检查井表 -补充物探ST.dwg\",\"units\":\"Undefined\",\"modelspace_total\":18414,\"by_type\":[{\"type\":\"LINE\",\"count\":8459},{\"type\":\"LWPOLYLINE\",\"count\":5698},{\"type\":\"MTEXT\",\"count\":2582},{\"type\":\"INSERT\",\"c…"
+      },
+      {
+        "name": "set_layer_state",
+        "args": {
+          "on": true,
+          "frozen": false,
+          "locked": false
+        },
+        "ok": true,
+        "ms": 155,
+        "preview": "{\"matched\":160,\"turned_on\":5,\"thawed\":8,\"unlocked\":2,\"skipped\":2,\"layers_changed\":[\"桩号_未命名道路\",\"标线\",\"人行过街边线\",\"规划线\",\"交通标线\",\"EI_遮罩\",\"YD-G1-TC\",\"YD-RBA-TC\",\"制图-规划路网\",\"0-dxt\",\"分图框\",\"PUB_TEXT\",\"雨水节点标注\",\"扯旗\",\"DXT\"],\"note\":\"只改了图层开关状态，没有动实体；要落盘请再 sa…"
+      },
+      {
+        "name": "purge_unused",
+        "args": {},
+        "ok": true,
+        "ms": 11,
+        "preview": "{\"will_purge\":false,\"candidates\":{\"block_definitions\":90,\"layers\":160,\"styles\":35,\"linetypes\":18},\"note\":\"这是预览，还没清。确认后同样的参数再调一次并传 confirm=true。实际能清多少由 CAD 判定（被引用的不会动）。\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 83,
+        "preview": "{\"purged\":633,\"rounds\":\"第1轮 候选303 清掉211；第2轮 候选303 清掉211；第3轮 候选303 清掉211；\",\"block_definitions_left\":184,\"layers_left\":162,\"note\":\"只清命名对象，没有动几何；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "set_units",
+        "args": {
+          "units": "mm"
+        },
+        "ok": true,
+        "ms": 7,
+        "preview": "{\"units_before\":0,\"units_after\":4,\"changed\":true,\"note\":\"只改了 INSUNITS；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "save_drawing",
+        "args": {
+          "confirm": true,
+          "path": "E:/dsh/CADAICHUAN/delegated/PS07~11排水平纵及检查井表 -补充物探ST.dwg"
+        },
+        "ok": true,
+        "ms": 298,
+        "preview": "{\"saved\":true,\"path\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS07~11排水平纵及检查井表 -补充物探ST.dwg\",\"overwrite\":false,\"same_file\":true,\"bytes\":2534321}"
+      },
+      {
+        "name": "close_drawing",
+        "args": {
+          "discard": true
+        },
+        "ok": true,
+        "ms": 797,
+        "preview": "{\"closed\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS07~11排水平纵及检查井表 -补充物探ST.dwg\",\"saved_to\":null,\"discarded\":true,\"active_file_after\":\"(已切换，下一次调用会重新读取)\"}"
+      }
+    ],
+    "ms": 16809
+  },
+  {
+    "file": "PS07~11排水平纵及检查井表.dwg",
+    "path": "E:\\dsh\\CADAICHUAN\\delegated\\PS07~11排水平纵及检查井表.dwg",
+    "ok": true,
+    "error": null,
+    "text": "{\"file\":\"PS07~11排水平纵及检查井表.dwg\",\"entities_before\":13375,\"layers_before\":152,\"blocks_before\":null,\"turned_on\":4,\"thawed\":8,\"unlocked\":2,\"purged\":636,\"units_after\":\"mm\",\"entities_after\":13375,\"saved\":true,\"closed\":true,\"ok\":true,\"note\":\"get_drawing_info 的图层/块定义列表在第 100 项处被截断，原始块定义总数未取到（purge 前块定义候选 80、清理后剩 173）；layers_before=152 由 set_layer_state 匹配 150 + 跳过 2 以及 purge 回报 layers_left=152 确认\"}",
+    "data": {
+      "file": "PS07~11排水平纵及检查井表.dwg",
+      "entities_before": 13375,
+      "layers_before": 152,
+      "blocks_before": null,
+      "turned_on": 4,
+      "thawed": 8,
+      "unlocked": 2,
+      "purged": 636,
+      "units_after": "mm",
+      "entities_after": 13375,
+      "saved": true,
+      "closed": true,
+      "ok": true,
+      "note": "get_drawing_info 的图层/块定义列表在第 100 项处被截断，原始块定义总数未取到（purge 前块定义候选 80、清理后剩 173）；layers_before=152 由 set_layer_state 匹配 150 + 跳过 2 以及 purge 回报 layers_left=152 确认"
+    },
+    "trace": [
+      {
+        "name": "open_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/PS07~11排水平纵及检查井表.dwg"
+        },
+        "ok": true,
+        "ms": 2838,
+        "preview": "{\"opened\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS07~11排水平纵及检查井表.dwg\",\"read_only\":false,\"units\":\"Undefined\",\"title\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS07~11排水平纵及检查井表.dwg\"}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 25,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS07~11排水平纵及检查井表.dwg\",\"units\":\"Undefined\",\"modelspace_total\":13375,\"by_type\":[{\"type\":\"LWPOLYLINE\",\"count\":5255},{\"type\":\"LINE\",\"count\":4363},{\"type\":\"MTEXT\",\"count\":1671},{\"type\":\"ACAD_PROXY_ENTITY\"…"
+      },
+      {
+        "name": "set_layer_state",
+        "args": {
+          "on": true,
+          "frozen": false,
+          "locked": false
+        },
+        "ok": true,
+        "ms": 52,
+        "preview": "{\"matched\":150,\"turned_on\":4,\"thawed\":8,\"unlocked\":2,\"skipped\":2,\"layers_changed\":[\"桩号_未命名道路\",\"标线\",\"人行过街边线\",\"规划线\",\"交通标线\",\"EI_遮罩\",\"YD-G1-TC\",\"YD-RBA-TC\",\"制图-规划路网\",\"0-dxt\",\"分图框\",\"PUB_TEXT\",\"雨水节点标注\",\"扯旗\"],\"note\":\"只改了图层开关状态，没有动实体；要落盘请再 save_dra…"
+      },
+      {
+        "name": "purge_unused",
+        "args": {},
+        "ok": true,
+        "ms": 9,
+        "preview": "{\"will_purge\":false,\"candidates\":{\"block_definitions\":80,\"layers\":150,\"styles\":33,\"linetypes\":15},\"note\":\"这是预览，还没清。确认后同样的参数再调一次并传 confirm=true。实际能清多少由 CAD 判定（被引用的不会动）。\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 76,
+        "preview": "{\"purged\":636,\"rounds\":\"第1轮 候选278 清掉212；第2轮 候选278 清掉212；第3轮 候选278 清掉212；\",\"block_definitions_left\":173,\"layers_left\":152,\"note\":\"只清命名对象，没有动几何；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "set_units",
+        "args": {
+          "units": "mm"
+        },
+        "ok": true,
+        "ms": 10,
+        "preview": "{\"units_before\":0,\"units_after\":4,\"changed\":true,\"note\":\"只改了 INSUNITS；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "save_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/PS07~11排水平纵及检查井表.dwg",
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 663,
+        "preview": "{\"saved\":true,\"path\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS07~11排水平纵及检查井表.dwg\",\"overwrite\":false,\"same_file\":true,\"bytes\":2621393}"
+      },
+      {
+        "name": "close_drawing",
+        "args": {
+          "discard": true
+        },
+        "ok": true,
+        "ms": 360,
+        "preview": "{\"closed\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\PS07~11排水平纵及检查井表.dwg\",\"saved_to\":null,\"discarded\":true,\"active_file_after\":\"(已切换，下一次调用会重新读取)\"}"
+      }
+    ],
+    "ms": 14125
+  },
+  {
+    "file": "地形图.dwg",
+    "path": "E:\\dsh\\CADAICHUAN\\delegated\\地形图.dwg",
+    "ok": true,
+    "error": null,
+    "text": "{\"file\":\"地形图.dwg\",\"entities_before\":9936,\"layers_before\":27,\"blocks_before\":65,\"turned_on\":0,\"thawed\":0,\"unlocked\":0,\"purged\":342,\"units_after\":\"mm\",\"entities_after\":9936,\"saved\":true,\"closed\":true,\"ok\":true}",
+    "data": {
+      "file": "地形图.dwg",
+      "entities_before": 9936,
+      "layers_before": 27,
+      "blocks_before": 65,
+      "turned_on": 0,
+      "thawed": 0,
+      "unlocked": 0,
+      "purged": 342,
+      "units_after": "mm",
+      "entities_after": 9936,
+      "saved": true,
+      "closed": true,
+      "ok": true
+    },
+    "trace": [
+      {
+        "name": "open_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/地形图.dwg"
+        },
+        "ok": true,
+        "ms": 2701,
+        "preview": "{\"opened\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\地形图.dwg\",\"read_only\":false,\"units\":\"Undefined\",\"title\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\地形图.dwg\"}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 31,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\地形图.dwg\",\"units\":\"Undefined\",\"modelspace_total\":9936,\"by_type\":[{\"type\":\"LWPOLYLINE\",\"count\":4486},{\"type\":\"INSERT\",\"count\":3117},{\"type\":\"TEXT\",\"count\":2327},{\"type\":\"CIRCLE\",\"count\":6}],\"layers\":[{…"
+      },
+      {
+        "name": "set_layer_state",
+        "args": {
+          "on": true,
+          "frozen": false,
+          "locked": false
+        },
+        "ok": true,
+        "ms": 26,
+        "preview": "{\"matched\":26,\"turned_on\":0,\"thawed\":0,\"unlocked\":0,\"skipped\":1,\"layers_changed\":[],\"note\":\"只改了图层开关状态，没有动实体；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {},
+        "ok": true,
+        "ms": 92,
+        "preview": "{\"will_purge\":false,\"candidates\":{\"block_definitions\":64,\"layers\":26,\"styles\":5,\"linetypes\":19},\"note\":\"这是预览，还没清。确认后同样的参数再调一次并传 confirm=true。实际能清多少由 CAD 判定（被引用的不会动）。\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 17,
+        "preview": "{\"purged\":342,\"rounds\":\"第1轮 候选114 清掉114；第2轮 候选114 清掉114；第3轮 候选114 清掉114；\",\"block_definitions_left\":64,\"layers_left\":27,\"note\":\"只清命名对象，没有动几何；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "set_units",
+        "args": {
+          "units": "mm"
+        },
+        "ok": true,
+        "ms": 11,
+        "preview": "{\"units_before\":0,\"units_after\":4,\"changed\":true,\"note\":\"只改了 INSUNITS；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "save_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/地形图.dwg",
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 375,
+        "preview": "{\"saved\":true,\"path\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\地形图.dwg\",\"overwrite\":false,\"same_file\":true,\"bytes\":560791}"
+      },
+      {
+        "name": "close_drawing",
+        "args": {
+          "discard": true
+        },
+        "ok": true,
+        "ms": 460,
+        "preview": "{\"closed\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\地形图.dwg\",\"saved_to\":null,\"discarded\":true,\"active_file_after\":\"(已切换，下一次调用会重新读取)\"}"
+      }
+    ],
+    "ms": 13122
+  },
+  {
+    "file": "进站道路及边坡大样（暂缺挡土墙大样）_t3.dwg",
+    "path": "E:\\dsh\\CADAICHUAN\\delegated\\进站道路及边坡大样（暂缺挡土墙大样）_t3.dwg",
+    "ok": true,
+    "error": null,
+    "text": "{\"file\":\"进站道路及边坡大样（暂缺挡土墙大样）_t3.dwg\",\"entities_before\":2147,\"layers_before\":43,\"blocks_before\":283,\"turned_on\":0,\"thawed\":0,\"unlocked\":0,\"purged\":318,\"units_after\":\"mm\",\"entities_after\":2147,\"saved\":true,\"closed\":true,\"ok\":true,\"note\":\"get_drawing_info 的块定义列表被截断（blocks_truncated=true），blocks_before 取的是清理后剩余的 283；purge 回报 318（3 轮各 106）但清理后图层数仍为 43、块定义仍有 283，实际清除量可能小于该数字\"}",
+    "data": {
+      "file": "进站道路及边坡大样（暂缺挡土墙大样）_t3.dwg",
+      "entities_before": 2147,
+      "layers_before": 43,
+      "blocks_before": 283,
+      "turned_on": 0,
+      "thawed": 0,
+      "unlocked": 0,
+      "purged": 318,
+      "units_after": "mm",
+      "entities_after": 2147,
+      "saved": true,
+      "closed": true,
+      "ok": true,
+      "note": "get_drawing_info 的块定义列表被截断（blocks_truncated=true），blocks_before 取的是清理后剩余的 283；purge 回报 318（3 轮各 106）但清理后图层数仍为 43、块定义仍有 283，实际清除量可能小于该数字"
+    },
+    "trace": [
+      {
+        "name": "open_drawing",
+        "args": {
+          "path": "E:/dsh/CADAICHUAN/delegated/进站道路及边坡大样（暂缺挡土墙大样）_t3.dwg"
+        },
+        "ok": true,
+        "ms": 2968,
+        "preview": "{\"opened\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\进站道路及边坡大样（暂缺挡土墙大样）_t3.dwg\",\"read_only\":false,\"units\":\"Undefined\",\"title\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\进站道路及边坡大样（暂缺挡土墙大样）_t3.dwg\"}"
+      },
+      {
+        "name": "get_drawing_info",
+        "args": {},
+        "ok": true,
+        "ms": 4,
+        "preview": "{\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\进站道路及边坡大样（暂缺挡土墙大样）_t3.dwg\",\"units\":\"Undefined\",\"modelspace_total\":2147,\"by_type\":[{\"type\":\"SOLID\",\"count\":968},{\"type\":\"TEXT\",\"count\":448},{\"type\":\"LWPOLYLINE\",\"count\":333},{\"type\":\"LINE\",\"count\":241…"
+      },
+      {
+        "name": "set_layer_state",
+        "args": {
+          "on": true,
+          "frozen": false,
+          "locked": false
+        },
+        "ok": true,
+        "ms": 103,
+        "preview": "{\"matched\":41,\"turned_on\":0,\"thawed\":0,\"unlocked\":0,\"skipped\":2,\"layers_changed\":[],\"note\":\"只改了图层开关状态，没有动实体；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {},
+        "ok": true,
+        "ms": 3,
+        "preview": "{\"will_purge\":false,\"candidates\":{\"block_definitions\":29,\"layers\":41,\"styles\":37,\"linetypes\":8},\"note\":\"这是预览，还没清。确认后同样的参数再调一次并传 confirm=true。实际能清多少由 CAD 判定（被引用的不会动）。\"}"
+      },
+      {
+        "name": "purge_unused",
+        "args": {
+          "confirm": true
+        },
+        "ok": true,
+        "ms": 21,
+        "preview": "{\"purged\":318,\"rounds\":\"第1轮 候选115 清掉106；第2轮 候选115 清掉106；第3轮 候选115 清掉106；\",\"block_definitions_left\":283,\"layers_left\":43,\"note\":\"只清命名对象，没有动几何；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "set_units",
+        "args": {
+          "units": "mm"
+        },
+        "ok": true,
+        "ms": 276,
+        "preview": "{\"units_before\":0,\"units_after\":4,\"changed\":true,\"note\":\"只改了 INSUNITS；要落盘请再 save_drawing\"}"
+      },
+      {
+        "name": "save_drawing",
+        "args": {
+          "confirm": true,
+          "path": "E:/dsh/CADAICHUAN/delegated/进站道路及边坡大样（暂缺挡土墙大样）_t3.dwg"
+        },
+        "ok": true,
+        "ms": 479,
+        "preview": "{\"saved\":true,\"path\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\进站道路及边坡大样（暂缺挡土墙大样）_t3.dwg\",\"overwrite\":false,\"same_file\":true,\"bytes\":597639}"
+      },
+      {
+        "name": "close_drawing",
+        "args": {
+          "discard": true
+        },
+        "ok": true,
+        "ms": 318,
+        "preview": "{\"closed\":true,\"file\":\"E:\\\\dsh\\\\CADAICHUAN\\\\delegated\\\\进站道路及边坡大样（暂缺挡土墙大样）_t3.dwg\",\"saved_to\":null,\"discarded\":true,\"active_file_after\":\"(已切换，下一次调用会重新读取)\"}"
+      }
+    ],
+    "ms": 17784
+  }
+]

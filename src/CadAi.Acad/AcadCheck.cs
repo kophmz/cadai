@@ -1,0 +1,440 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.DatabaseServices;
+using Newtonsoft.Json.Linq;
+
+namespace CadAi.Acad
+{
+    /// <summary>
+    /// 图纸自检（check_drawing）。
+    ///
+    /// 为什么单独做一个检查命令：靠提示词让模型"改完自己看一眼"是不可靠的 ——
+    /// 模型会漏、会忘、会自我感觉良好。把检查项做成确定性代码，谁都能跑：
+    /// 模型改完调它，主代理验收也调它，人排查也调它（AICHECK）。
+    ///
+    /// 只读：不动任何数据，只回 findings。输出按规则聚合（一条规则一条 finding +
+    /// 若干 handle），避免一张脏图返回几万行。
+    /// </summary>
+    internal sealed partial class AcadToolHost
+    {
+        private JObject CheckDrawing(Transaction tr, Document doc, JObject a)
+        {
+            var db = doc.Database;
+
+            var want = ToNameSet(a["checks"] as JArray);
+            var onlyLayers = ToNameSet(a["layers"] as JArray);
+            var prefixes = ToNameList(a["prefixes"] as JArray);
+            var maxHandles = Math.Max(1, Math.Min(200, a.Value<int?>("max_handles") ?? 20));
+
+            bool Want(string name) { return want.Count == 0 || want.Contains(name); }
+
+            var findings = new JArray();
+            int errors = 0, warnings = 0, infos = 0;
+
+            void Add(string code, string severity, string message, string suggestion, JObject detail)
+            {
+                var o = new JObject
+                {
+                    ["code"] = code,
+                    ["severity"] = severity,
+                    ["message"] = message
+                };
+                if (!string.IsNullOrWhiteSpace(suggestion)) o["suggestion"] = suggestion;
+                if (detail != null) o["detail"] = detail;
+                findings.Add(o);
+
+                if (severity == "error") errors++;
+                else if (severity == "warning") warnings++;
+                else infos++;
+            }
+
+            JObject Handles(string key, List<string> list)
+            {
+                return new JObject
+                {
+                    ["count"] = list.Count,
+                    [key] = new JArray(list.Take(maxHandles).Cast<object>().ToArray())
+                };
+            }
+
+            var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+            var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+            int total = 0;
+            var layerUse = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var emptyText = new List<string>();
+            var zeroLen = new List<string>();
+            var orphanRef = new List<string>();
+            var proxies = new List<string>();
+
+            foreach (ObjectId id in ms)
+            {
+                if (id.IsErased) continue;
+
+                Entity ent;
+                try { ent = tr.GetObject(id, OpenMode.ForRead, false) as Entity; }
+                catch { continue; }
+                if (ent == null) continue;
+
+                total++;
+                var layer = string.IsNullOrEmpty(ent.Layer) ? "0" : ent.Layer;
+                int c;
+                layerUse[layer] = layerUse.TryGetValue(layer, out c) ? c + 1 : 1;
+
+                string handle = null;
+                try { handle = ent.Handle.ToString(); } catch { }
+
+                // ---- 空文字 ----
+                if (Want("empty_text"))
+                {
+                    var txt = ent as DBText;
+                    if (txt != null && string.IsNullOrWhiteSpace(txt.TextString) && handle != null)
+                        emptyText.Add(handle);
+
+                    var mt = ent as MText;
+                    if (mt != null && LooksEmpty(mt.Contents) && handle != null)
+                        emptyText.Add(handle);
+                }
+
+                // ---- 零长度 / 退化几何 ----
+                if (Want("zero_length") && handle != null)
+                {
+                    var line = ent as Line;
+                    if (line != null && line.Length < 1e-9) zeroLen.Add(handle);
+
+                    var circle = ent as Circle;
+                    if (circle != null && circle.Radius < 1e-9) zeroLen.Add(handle);
+
+                    var arc = ent as Arc;
+                    if (arc != null && (arc.Radius < 1e-9 || Math.Abs(arc.EndAngle - arc.StartAngle) < 1e-12))
+                        zeroLen.Add(handle);
+
+                    var pl = ent as Polyline;
+                    if (pl != null)
+                    {
+                        try { if (pl.Length < 1e-9) zeroLen.Add(handle); } catch { }
+                    }
+                }
+
+                // ---- 块引用丢失 ----
+                if (Want("blocks") && handle != null)
+                {
+                    var br = ent as BlockReference;
+                    if (br != null)
+                    {
+                        bool bad = false;
+                        try
+                        {
+                            var bid = br.BlockTableRecord;
+                            if (bid.IsNull || !bid.IsValid) bad = true;
+                            else if (tr.GetObject(bid, OpenMode.ForRead, false) == null) bad = true;
+                        }
+                        catch { bad = true; }
+
+                        if (bad) orphanRef.Add(handle);
+                    }
+                }
+
+                // ---- 代理对象（原生自定义实体，CAD 里看不到真实几何）----
+                if (Want("proxy") && handle != null)
+                {
+                    try
+                    {
+                        if (ent.GetType().Name.IndexOf("Proxy", StringComparison.OrdinalIgnoreCase) >= 0)
+                            proxies.Add(handle);
+                    }
+                    catch { }
+                }
+            }
+
+            // ---------------- 图层 ----------------
+            var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
+            int layerTotal = 0;
+            var illegalNames = new List<string>();
+            var badPrefix = new List<string>();
+            var offWithEnt = new List<string>();
+            var frozenWithEnt = new List<string>();
+            var lockedWithEnt = new List<string>();
+            var xrefUnresolved = new List<string>();
+
+            foreach (ObjectId lid in lt)
+            {
+                LayerTableRecord ltr;
+                try { ltr = tr.GetObject(lid, OpenMode.ForRead, false) as LayerTableRecord; }
+                catch { continue; }
+                if (ltr == null) continue;
+                if (ltr.IsDependent) continue;
+
+                layerTotal++;
+                var name = ltr.Name ?? "";
+                int used;
+                if (!layerUse.TryGetValue(name, out used)) used = 0;
+
+                if (onlyLayers.Count > 0 && !onlyLayers.Contains(name)) continue;
+
+                if (Want("layers"))
+                {
+                    if (HasIllegalLayerChar(name) || name.Trim().Length != name.Length)
+                        illegalNames.Add(name);
+
+                    if (prefixes.Count > 0
+                        && !name.Equals("0", StringComparison.OrdinalIgnoreCase)
+                        && !name.Equals("Defpoints", StringComparison.OrdinalIgnoreCase)
+                        && !prefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+                        badPrefix.Add(name);
+
+                    if (used > 0)
+                    {
+                        if (ltr.IsOff) offWithEnt.Add(name + "(" + used + ")");
+                        if (ltr.IsFrozen) frozenWithEnt.Add(name + "(" + used + ")");
+                        if (ltr.IsLocked) lockedWithEnt.Add(name + "(" + used + ")");
+                    }
+                }
+            }
+
+            // ---------------- 外部参照 ----------------
+            if (Want("xrefs"))
+            {
+                foreach (ObjectId bid in bt)
+                {
+                    BlockTableRecord btr;
+                    try { btr = tr.GetObject(bid, OpenMode.ForRead, false) as BlockTableRecord; }
+                    catch { continue; }
+                    if (btr == null) continue;
+
+                    try
+                    {
+                        if (!btr.IsFromExternalReference) continue;
+                        if (!btr.IsResolved) xrefUnresolved.Add(btr.Name);
+                    }
+                    catch { }
+                }
+            }
+
+            // ---------------- 汇总成 findings ----------------
+            if (emptyText.Count > 0)
+                Add("EMPTY_TEXT", "warning",
+                    "空文字 " + emptyText.Count + " 处（DBText/MTEXT 内容为空或全是空格）",
+                    "确认是否模板残留；要清就 delete_entity，要预览先 find_entities text_contains=\"\"。",
+                    Handles("handles", emptyText));
+
+            if (zeroLen.Count > 0)
+                Add("ZERO_LENGTH", "warning",
+                    "零长度/退化几何 " + zeroLen.Count + " 个（线段长度 0、圆半径 0、弧起止角相同）",
+                    "这类对象看不见却会被统计，建议 delete_entity 清掉；先 query_entity 核对。",
+                    Handles("handles", zeroLen));
+
+            if (orphanRef.Count > 0)
+                Add("BLOCK_REF_ORPHAN", "error",
+                    "块引用丢失定义 " + orphanRef.Count + " 处（INSERT 指向不存在的块定义）",
+                    "用 get_drawing_info 看块定义列表；必要时从源图重新插入，或用 -PURGE 后重新定义块。",
+                    Handles("handles", orphanRef));
+
+            if (proxies.Count > 0)
+                Add("PROXY_ENTITIES", "warning",
+                    "代理对象 " + proxies.Count + " 个（来自第三方/高层 API 的自定义实体）",
+                    "当前 CAD 没有对应 Object Enabler，几何可能显示不全；需要导出请在装插件的机器上做。",
+                    Handles("handles", proxies));
+
+            if (illegalNames.Count > 0)
+                Add("LAYER_NAME_ILLEGAL", "error",
+                    "图层名不合法 " + illegalNames.Count + " 个（含 <>\\\"/:;?*|,= 或首尾空格）",
+                    "图层名会被脚本/外部系统解析，建议 set_layer_state 前先改名（RENAME 命令或 LISP）。",
+                    new JObject { ["count"] = illegalNames.Count, ["layers"] = new JArray(illegalNames.Take(maxHandles).Cast<object>().ToArray()) });
+
+            if (badPrefix.Count > 0)
+                Add("LAYER_PREFIX", "warning",
+                    "图层名不符合约定前缀 " + badPrefix.Count + " 个（要求：" + string.Join(" / ", prefixes) + "）",
+                    "按项目规范改名；不想管就调 check_drawing 时去掉 prefixes 参数。",
+                    new JObject { ["count"] = badPrefix.Count, ["layers"] = new JArray(badPrefix.Take(maxHandles).Cast<object>().ToArray()) });
+
+            if (offWithEnt.Count > 0)
+                Add("LAYER_OFF_WITH_ENTITIES", "warning",
+                    "关闭的图层上还有实体 " + offWithEnt.Count + " 个图层",
+                    "这些实体在出图/统计时会被漏掉；确认后 set_layer_state {on:true} 打开。",
+                    new JObject { ["count"] = offWithEnt.Count, ["layers"] = new JArray(offWithEnt.Take(maxHandles).Cast<object>().ToArray()) });
+
+            if (frozenWithEnt.Count > 0)
+                Add("LAYER_FROZEN_WITH_ENTITIES", "warning",
+                    "冻结的图层上还有实体 " + frozenWithEnt.Count + " 个图层",
+                    "冻结层不参与重生成，批量处理前建议先解冻；set_layer_state {frozen:false}。",
+                    new JObject { ["count"] = frozenWithEnt.Count, ["layers"] = new JArray(frozenWithEnt.Take(maxHandles).Cast<object>().ToArray()) });
+
+            if (lockedWithEnt.Count > 0)
+                Add("LAYER_LOCKED_WITH_ENTITIES", "info",
+                    "锁定的图层上还有实体 " + lockedWithEnt.Count + " 个图层",
+                    "锁定不影响出图，但会挡住批量修改；要改就先 set_layer_state {locked:false}。",
+                    new JObject { ["count"] = lockedWithEnt.Count, ["layers"] = new JArray(lockedWithEnt.Take(maxHandles).Cast<object>().ToArray()) });
+
+            if (xrefUnresolved.Count > 0)
+                Add("XREF_UNRESOLVED", "warning",
+                    "外部参照未解析 " + xrefUnresolved.Count + " 个",
+                    "确认源文件路径；批量体检时这类图的统计会偏小。",
+                    new JObject { ["count"] = xrefUnresolved.Count, ["xrefs"] = new JArray(xrefUnresolved.Take(maxHandles).Cast<object>().ToArray()) });
+
+            // 0 层承载实体：单独一条，别和"图层名不合法"混在一起
+            if (Want("layers"))
+            {
+                int onZero;
+                if (layerUse.TryGetValue("0", out onZero) && onZero > 0)
+                    Add("ENTITIES_ON_LAYER_0", onZero > 20 ? "warning" : "info",
+                        "0 层上承载 " + onZero + " 个实体",
+                        "按专业约定 0 层只放块内几何；确认后用 transform_entities {op:\"set_layer\"} 归层。",
+                        new JObject { ["count"] = onZero });
+            }
+
+            // ---------------- 字体 ----------------
+            // 换台机器最典型的故障：样式里的字体本机没有，文字全变问号。
+            // 这类问题肉眼要一张张翻，代码一遍就能列全。
+            if (Want("fonts"))
+            {
+                List<StyleFont> styles = null;
+                try { styles = AcadFonts.Scan(tr, db); } catch { }
+
+                if (styles != null)
+                {
+                    var missing = new List<string>();
+                    foreach (var s in styles)
+                    {
+                        if (!string.IsNullOrEmpty(s.Font) && s.FontPath == null)
+                            missing.Add(s.Name + " → " + s.Font);
+                        if (!string.IsNullOrEmpty(s.BigFont) && s.BigFontPath == null)
+                            missing.Add(s.Name + " 大字体 → " + s.BigFont);
+                    }
+
+                    if (missing.Count > 0)
+                        Add("FONT_MISSING", "warning",
+                            "文字样式字体本机找不到 " + missing.Count + " 项（文字会显示成问号）",
+                            "用 set_style_font 换成本机已有的字体（如 simplex.shx / gbcbig.shx），"
+                            + "dry_run 看清单后 confirm=true 落改，再跑一次本检查。",
+                            new JObject
+                            {
+                                ["count"] = missing.Count,
+                                ["items"] = new JArray(missing.Take(maxHandles).Cast<object>().ToArray())
+                            });
+                }
+            }
+
+            // ---------------- 单位 ----------------
+            if (Want("units"))
+            {
+                try
+                {
+                    if (db.Insunits == UnitsValue.Undefined)
+                        Add("UNITS_UNDEFINED", "error",
+                            "图纸单位未定义（INSUNITS=0）",
+                            "外部系统无法判断长度含义；用 set_units {units:\"mm\"} 补齐后 save_drawing。",
+                            null);
+                }
+                catch { }
+            }
+
+            var checkedRules = new JArray();
+            foreach (var r in new[] { "empty_text", "zero_length", "layers", "blocks", "xrefs", "proxy", "fonts", "units" })
+                if (Want(r)) checkedRules.Add(r);
+
+            return new JObject
+            {
+                ["ok"] = errors == 0,
+                ["modelspace_total"] = total,
+                ["layers_total"] = layerTotal,
+                ["summary"] = new JObject
+                {
+                    ["error"] = errors,
+                    ["warning"] = warnings,
+                    ["info"] = infos,
+                    ["findings"] = findings.Count
+                },
+                ["findings"] = findings,
+                ["checked"] = checkedRules,
+                ["note"] = "只检查模型空间；改完再跑一次本检查，ok=true 才算收工。"
+            };
+        }
+
+        /// <summary>MTEXT 里可能全是格式码（{\fSimSun|b0;}），去掉后再判空。</summary>
+        private static bool LooksEmpty(string mtext)
+        {
+            if (string.IsNullOrWhiteSpace(mtext)) return true;
+            try
+            {
+                var s = Regex.Replace(mtext, @"\\[A-Za-z][^;]*;", "");
+                s = s.Replace("{", "").Replace("}", "").Replace("\\P", "").Replace("\\~", "");
+                return string.IsNullOrWhiteSpace(s);
+            }
+            catch { return false; }
+        }
+
+        private static bool HasIllegalLayerChar(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return true;
+            const string illegal = "<>/\\\":;?*|,=";
+            foreach (var ch in name)
+                if (illegal.IndexOf(ch) >= 0) return true;
+            return false;
+        }
+
+        private static List<string> ToNameList(JArray arr)
+        {
+            var list = new List<string>();
+            if (arr == null) return list;
+            foreach (var t in arr)
+            {
+                var s = t == null ? null : t.ToString();
+                if (!string.IsNullOrWhiteSpace(s)) list.Add(s.Trim());
+            }
+            return list;
+        }
+
+        /// <summary>AICHECK 命令用：跑一遍检查，返回一行摘要 + 前几条问题。</summary>
+        internal static string RunCheckForCommand(Document doc)
+        {
+            if (doc == null) return "没有打开的图纸";
+
+            try
+            {
+                using (doc.LockDocument())
+                using (var tr = doc.Database.TransactionManager.StartTransaction())
+                {
+                    var host = new AcadToolHost();
+                    var r = host.CheckDrawing(tr, doc, new JObject());
+                    tr.Commit();
+                    return Summarize(r);
+                }
+            }
+            catch (Exception ex)
+            {
+                return "自查失败：" + ex.Message;
+            }
+        }
+
+        internal static string Summarize(JObject r)
+        {
+            var sb = new StringBuilder();
+            var s = r["summary"] as JObject;
+            bool ok = r.Value<bool?>("ok") ?? false;
+
+            sb.Append(ok ? "CHECK OK" : "CHECK FAIL");
+            sb.Append("  error=").Append(s == null ? "?" : s["error"].ToString());
+            sb.Append(" warning=").Append(s == null ? "?" : s["warning"].ToString());
+            sb.Append(" info=").Append(s == null ? "?" : s["info"].ToString());
+            sb.Append("  实体 ").Append(r["modelspace_total"]).Append(" / 图层 ").Append(r["layers_total"]);
+
+            var findings = r["findings"] as JArray;
+            if (findings != null)
+            {
+                var n = 0;
+                foreach (var f in findings)
+                {
+                    if (n++ >= 8) break;
+                    sb.Append("\n  - [").Append(f["severity"]).Append("] ")
+                      .Append(f["code"]).Append("  ").Append(f["message"]);
+                }
+            }
+            return sb.ToString();
+        }
+    }
+}

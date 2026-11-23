@@ -1,0 +1,62 @@
+[实例] port=12645  tool通道=True
+[路径] E:\dsh\CADAICHUAN\scratch\batch_01.dwg
+
+1) new_drawing 应当被明确拒绝（CAD 侧不稳定，已停用）
+  PASS  返回停用说明
+
+1b) new_from_template（复制模板 + 打开）
+  FAIL  复制并打开成功
+        {"data": {"error": "找不到模板 dwt，可用 template= 指定路径"}, "mode": "client"}
+  FAIL  模板来源已记录
+        {"data": {"error": "找不到模板 dwt，可用 template= 指定路径"}, "mode": "client"}
+
+2) draw_entities（5 个圆）
+  PASS  draw_entities created=5
+
+3) save_drawing 不带 confirm → 只应预览
+  PASS  预览不写盘
+
+4) save_drawing confirm=true → 真落盘
+  PASS  saved=true
+  PASS  文件真的存在
+  PASS  文件大小 > 10KB
+
+5) close_drawing 不给参数 → 应报错（防止模态框）
+  PASS  缺参数被拒
+
+6) close_drawing discard=true → 关掉
+  PASS  closed=true
+
+7) open_drawing 重新打开
+  PASS  opened=true
+  PASS  回传文件名正确
+
+8) 打开后读图，应是 5 个圆 + BATCH-TEST 图层
+  PASS  modelspace_total=5
+  PASS  图层 BATCH-TEST 在
+
+9) 重复 open 同一张图 → 不重复开
+  PASS  already_open=true
+
+10) close_drawing 带 path 另存再关
+  PASS  closed=true
+  PASS  另存文件存在
+
+11) open 不存在的路径 → 明确报错
+  PASS  报错
+
+12) 批量循环：3 张图 new → 画 → save → close，再统一读回
+  FAIL  batch_10 建/画/关
+        {"new": {"error": "找不到模板 dwt，可用 template= 指定路径"}, "draw": {"error": "当前没有打开的图纸，请先打开一个 DWG"}, "close": {"error": "当前没有打开的图纸"}}
+  FAIL  batch_11 建/画/关
+        {"new": {"error": "找不到模板 dwt，可用 template= 指定路径"}, "draw": {"error": "当前没有打开的图纸，请先打开一个 DWG"}, "close": {"error": "当前没有打开的图纸"}}
+  FAIL  batch_12 建/画/关
+        {"new": {"error": "找不到模板 dwt，可用 template= 指定路径"}, "draw": {"error": "当前没有打开的图纸，请先打开一个 DWG"}, "close": {"error": "当前没有打开的图纸"}}
+  FAIL  batch_10.dwg 读回 2 个实体
+        {"error": "当前没有打开的图纸，请先打开一个 DWG"}
+  FAIL  batch_11.dwg 读回 3 个实体
+        {"error": "当前没有打开的图纸，请先打开一个 DWG"}
+  FAIL  batch_12.dwg 读回 4 个实体
+        {"error": "当前没有打开的图纸，请先打开一个 DWG"}
+
+8 项失败

@@ -1,0 +1,28 @@
+# ============ 构建产物 ============
+[Bb]in/
+[Oo]bj/
+dist/
+_dist-archive/
+
+# ============ 发布包（体积大、含第三方 dll，用 package.cmd 重建） ============
+release/
+
+# ============ 归档与临时 ============
+_archive/
+_tmp/
+*.bak
+
+# ============ 绝不能提交：含 API Key / 运行期令牌 ============
+**/users/config.json
+**/users/runtime.json
+**/users/vision.json
+**/users/memory.md
+config.local.json
+*.key
+*.secret
+.neodata_token
+
+# ============ 系统 ============
+Thumbs.db
+desktop.ini
+.DS_Store
