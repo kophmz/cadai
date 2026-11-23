@@ -131,6 +131,12 @@ CASES = [
     ('E2', 'get_entities_stats', '按"楼栋"这个属性分组统计各有多少户'),
     ('C1', 'capture_view', '把现在屏幕上的样子截给我看'),
     ('C2', 'capture_view', '截个图，我要看现在视图的整体效果'),
+    # 这两条测的是"能不能一步截到指定对象"：改前必须先 zoom_to 再 capture_view，
+    # 改后 capture_view 自己有 target。轨迹里看 args 有没有带 target 就知道用没用上。
+    # 注意：话术不能引用真实图里的 handle —— mock 的实体表里没有它，模型会一直查不到、
+    # 最后空手截图，那是评测数据不自洽，不是模型不会用 target。
+    ('C3', 'capture_view', '把我选中的这几个对象单独截给我看，别动我现在的视图'),
+    ('C4', 'capture_view', '把坐标 (38000,500) 到 (61000,8000) 这块单独截图给我'),
     ('TR1', 'transform_entities', '把"辅助线"图层上的线整体往东移5米'),
     ('TR2', 'transform_entities', '把"辅助线"图层上的线绕原点旋转30度'),
     ('DR1', 'draw_entities', '画一个100x200的矩形，中心在原点'),
@@ -260,7 +266,7 @@ CASE_LANE = {
     'D1': 'query', 'D2': 'query',
     'S1': 'query', 'S2': 'query',
     'E1': 'query', 'E2': 'query',
-    'C1': 'view', 'C2': 'view',
+    'C1': 'view', 'C2': 'view', 'C3': 'view', 'C4': 'view',
     'TR1': 'write', 'TR2': 'write',
     'DR1': 'write', 'DR2': 'write',
     'DL1': 'write', 'DL2': 'write',

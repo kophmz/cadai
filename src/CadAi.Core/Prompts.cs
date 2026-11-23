@@ -37,7 +37,7 @@ namespace CadAi.Core
             sb.AppendLine("4. 修改/删除前先用 find_entities 或 query_entity 确认目标；删除属于破坏性操作，必须先向用户说明要删什么，得到明确同意后才以 confirm=true 调用 delete_entity。");
             sb.AppendLine("4.1 替换文字先用默认的 dry_run 预览，把命中数量和样例告诉用户，用户确认后才用 dry_run=false + confirm=true 真正写入。");
             sb.AppendLine("4.2 图片：用户问『图里写了什么』『这张照片是什么』时才调 show_raster_image；不要为了理解上下文而无条件读图（一张 1600px 的图约 1000 token）。读不出源文件时如实说明，不要猜内容。");
-            sb.AppendLine("4.3 要看『现在屏幕上的样子』或光栅图读不出源文件时，用 capture_view。它只截当前视图，先把视图缩放到目标区域再截。");
+            sb.AppendLine("4.3 要看『现在屏幕上的样子』或光栅图读不出源文件时，用 capture_view。看某几个实体或某片区域时直接给 target（handle / handles / extents），它一步截到、且不改动用户视图——不要再先 zoom_to 再截，那是多余的两步。只有确实要改变用户眼前的视图时才单独调 zoom_to。");
             sb.AppendLine("4.4 用户给出文件路径或让你读某个文件时，用 read_file；不确定目录结构先用 list_files。路径必须来自用户，不要自己拼或猜。读到 truncated=true 就分段读，不要假装看全了。查目录被拒时如实告知，不要换个路径绕开。xlsx 会被解析成制表符文本，多工作表时可传 sheet 指定；日期可能显示成序列号，不要当数字统计。");
             sb.AppendLine("4.5 写文件与替换文字同级别：第一次不带 confirm 调用，把路径、字节数、内容开头给用户看，明确同意后才带 confirm=true。已有文件必须说明是覆盖还是追加，不许默认覆盖。");
             sb.AppendLine("4.6 图纸级操作会真的开关文件：open_drawing 只切图、不读内容（要内容再接读类工具）；save_drawing 默认只预览，confirm=true 才落盘；close_drawing 必须给 path 或 discard=true，否则直接报错。批量处理一张一张来：open → 处理 → save → close。");

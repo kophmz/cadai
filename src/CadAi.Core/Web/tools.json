@@ -245,19 +245,65 @@
     "type": "function",
     "function": {
       "name": "capture_view",
-      "description": "把当前视图虚拟打印成 PNG 交给视觉模型，相当于『给图纸截图』。适用：看整体版式、核对标注、识别嵌入或源文件缺失的光栅图、检查出图效果。只截当前视口范围——要看别的位置先调 zoom_to。耗时 1~3 秒，一张约 1000 token。",
+      "description": "把图纸虚拟打印成 PNG 交给视觉模型，相当于『给图纸截图』。适用：看整体版式、核对标注、识别嵌入或源文件缺失的光栅图、检查出图效果。默认截当前视图；给 target 可只截某几个实体或某片矩形范围，一步到位且不会移动用户视图。耗时 1~3 秒，一张约 1000 token。",
       "parameters": {
         "type": "object",
         "properties": {
           "max_size": {
             "type": "integer",
             "description": "输出长边像素，默认 1600，范围 600~2400。文字小的时候可以调大，但 token 随之增加"
+          },
+          "target": {
+            "type": "object",
+            "description": "要截的范围。省略则截当前视图。给 handle/handles 就截这些实体的组合包围盒，给 extents 直接截该矩形；两者可同时给（取并集）。用它就不用先 zoom_to，也不会改变用户当前视图。",
+            "properties": {
+              "handle": {
+                "type": "string",
+                "description": "单个实体的 handle"
+              },
+              "handles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "description": "多个实体的 handle，上限 200"
+              },
+              "extents": {
+                "type": "object",
+                "description": "WCS 矩形范围",
+                "properties": {
+                  "min": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "[x, y] 左下角"
+                  },
+                  "max": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "[x, y] 右上角"
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ]
+              },
+              "padding": {
+                "type": "number",
+                "description": "四周留白比例，默认 0.04（4%），范围 0~0.5"
+              }
+            }
           }
         },
         "required": []
       },
       "x-cadai": {
-        "title": "截取当前视图"
+        "title": "截取视图"
       }
     }
   },

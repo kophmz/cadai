@@ -116,7 +116,7 @@ namespace CadAi.Core
                 case "show_raster_image":
                     return Str(args, "handle");
                 case "capture_view":
-                    return "";
+                    return CaptureTarget(args);
                 case "read_file":
                     var file = FileName(Str(args, "path"));
                     var sheet = Str(args, "sheet");
@@ -325,6 +325,21 @@ namespace CadAi.Core
         // ------------------------------------------------------------------
         // 参数取值：全部做"缺字段就留空"，绝不抛
         // ------------------------------------------------------------------
+
+        /// <summary>
+        /// capture_view 的参数摘要：不带 target 就是截当前视图（留空），
+        /// 带了就显示截的是什么——否则界面上两个 capture_view 看起来一模一样。
+        /// </summary>
+        private static string CaptureTarget(JObject args)
+        {
+            var tgt = args == null ? null : args["target"] as JObject;
+            if (tgt == null) return "";
+            var one = Str(tgt, "handle");
+            if (one.Length > 0) return one;
+            var many = tgt["handles"] as JArray;
+            if (many != null && many.Count > 0) return many.Count + " 个实体";
+            return "指定范围";
+        }
 
         private static string Str(JObject args, string key)
         {
