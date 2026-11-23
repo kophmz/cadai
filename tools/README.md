@@ -66,6 +66,7 @@ hits = cad.find(layer="植被")["data"]
 python tools/routing_bench.py run                        # 工作区 vs HEAD
 python tools/routing_bench.py run --baseline 954ae63     # 对比更早的版本
 python tools/routing_bench.py run --rounds 6             # 样本少就加轮次
+python tools/routing_bench.py run --no-skills            # 测 skill 模板有没有用（去掉目录段）
 python tools/routing_bench.py report _tmp/routing/<时间戳>/result.json
 ```
 
@@ -73,12 +74,24 @@ python tools/routing_bench.py report _tmp/routing/<时间戳>/result.json
 调到期望工具即算命中。system prompt 从 `Prompts.cs` 抽字面量复刻、user 消息补 `[当前图纸]` 快照，
 **两边只差 schema**。
 
+system prompt 里的 skill 段只放 `name —— when` 目录（与线上 `SkillStore.CatalogText()` 一致），
+不是全文——塞全文会测出线上不存在的效果。`load_skill` 的 mock 回真实正文，否则模型调了也拿不到步骤，
+测出来的"skill 没用"是假的。
+
 判读只看一件事：*被改动的工具* 和 *没被改动的对照组*，跌幅是否一致。
 两组同幅下跌＝整批漂移（噪声），不是改动造成的。模型同一句话问两次本身就有约 20% 会翻盘，
 所以差异小于 5pt 基本说明不了问题，别据此回滚。
 
 > 2026-11-23 实测 P1 压缩（schema 10,252→8,506 token）：A 69.2% / B 68.3%，
 > 压缩组 −0.9pt、对照组 −0.8pt，McNemar p=1.000 → 无退化，保留压缩。
+
+> 2026-11-23 实测 skill 模板（`批量修改一次提交` / `坐标标注`，针对 apply_ops 与
+> annotate_coordinate 两个 0% 工具）：6 跳 ×4 轮与 12 跳 ×3 轮各跑一遍，
+> 含 skill 平均 18.0%、去掉 skill 平均 22.2%（差在噪声内，方向还略偏负）→ **无可测提升**。
+> 原因不是模板写得不够细：`Prompts.cs` 4.9 / 4.12 早就把"多步联动一律 apply_ops""轴网交点给
+> grid_a/grid_b，不要逐条查交点"写死了，模型照样先逐个查。这类链子失败是"不遵守已有规则"，
+> 加信息救不回来。注意绝对命中率不能当"选错率"对外讲：模型很多次是查到一半**停下来问用户**
+> （遵守 4/4.5 先说明再动手），被判定记成"选错"。
 
 跑回归务必用**废弃实例**：
 

@@ -46,7 +46,7 @@ Key 从 <包根>\\users\\config.json 读，与面板用的是同一份。
 * 绝对命中率不是"选错率"：`delete_entity`/`write_file` 会遵守规则「先说明再动手」而主动停下，
   那种停下是设计意图，但本工具仍记为未命中（两边同规则，对比依然有效）。
 """
-import argparse, json, os, re, subprocess, sys, threading, time
+import argparse, glob, json, os, re, subprocess, sys, threading, time
 import urllib.request, urllib.error
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -247,17 +247,52 @@ def build_system(memory='', skills='', extra=''):
     return '\n'.join(out) + '\n'
 
 
-def load_user_context():
-    mem, skills = '', []
+def _skill_meta(path):
+    """取 front-matter 的 name / when（与 SkillStore.Parse 对齐）。"""
+    txt = open(path, encoding='utf-8').read()
+    name = when = ''
+    m = re.match(r'^---\s*\n(.*?)\n---\s*\n', txt, re.S)
+    if m:
+        for line in m.group(1).splitlines():
+            if ':' in line:
+                k, v = line.split(':', 1)
+                k = k.strip().lower()
+                v = v.strip().strip('"').strip("'")
+                if k == 'name':
+                    name = v
+                elif k == 'when':
+                    when = v
+    if not name:
+        name = os.path.splitext(os.path.basename(path))[0]
+    return name, when
+
+
+def load_user_context(no_skills=False):
+    """复刻 SkillStore.CatalogText()：只放 name + when 的目录，不是全文。
+
+    线上 system prompt 里就是这份目录（渐进披露），全文要 load_skill 才取。
+    这里若塞全文，会测出线上不存在的效果——目录越短，模型越可能忽略。
+    """
+    mem = ''
     p = os.path.join(USERS, 'memory.md')
     if os.path.exists(p):
         mem = open(p, encoding='utf-8').read()
+
+    if no_skills:
+        return mem, ''
+
     sd = os.path.join(USERS, 'skills')
+    rows = []
     if os.path.isdir(sd):
-        for f in sorted(os.listdir(sd)):
-            if f.endswith('.md'):
-                skills.append(open(os.path.join(sd, f), encoding='utf-8').read())
-    return mem, '\n'.join(skills)
+        for f in glob.glob(os.path.join(sd, '*.md')):
+            if os.path.basename(f).startswith('_'):   # _模板.md 之类不参与
+                continue
+            if os.path.getsize(f) < 50:
+                continue
+            name, when = _skill_meta(f)
+            rows.append((name, when))
+    rows.sort(key=lambda r: r[0].lower())
+    return mem, '\n'.join('  %s%s' % (n, (' —— ' + w) if w else '') for n, w in rows)
 
 
 def read_api_key():
@@ -279,7 +314,44 @@ def build_user_text(cid, prompt):
     return '[当前图纸] ' + ctx + '\n\n' + prompt
 
 
-def mock_result(name):
+_SKILLS = {}
+
+
+def _skill_index():
+    """name -> (when, body)，复刻 SkillStore 的解析。"""
+    if _SKILLS:
+        return _SKILLS
+    sd = os.path.join(USERS, 'skills')
+    for f in glob.glob(os.path.join(sd, '*.md')):
+        if os.path.basename(f).startswith('_'):
+            continue
+        txt = open(f, encoding='utf-8').read()
+        nm, wh = _skill_meta(f)
+        body = re.sub(r'^---\s*\n.*?\n---\s*\n', '', txt, count=1, flags=re.S).strip()
+        _SKILLS[nm] = (wh, body)
+    return _SKILLS
+
+
+def mock_result(name, args=None):
+    # load_skill / list_skills 必须回真实内容：线上模型调 load_skill 就是为了拿步骤，
+    # 回一个空壳等于把这条路径废掉，测出来的"skill 没用"是假的
+    if name == 'load_skill':
+        want = ((args or {}).get('name') or '').strip()
+        idx = _skill_index()
+        hit = idx.get(want)
+        if hit is None:
+            for k, v in idx.items():
+                if k.lower() == want.lower() or (want and (want in k or k in want)):
+                    hit = v
+                    break
+        if hit is None:
+            return {'error': {'code': 'SKILL_NOT_FOUND', 'message': '没有这个 skill：' + want,
+                              'available': list(idx.keys())}}
+        return {'name': want, 'when': hit[0], 'chars': len(hit[1]), 'body': hit[1]}
+    if name == 'list_skills':
+        idx = _skill_index()
+        return {'ok': True, 'count': len(idx),
+                'skills': [{'name': k, 'when': v[0], 'chars': len(v[1])} for k, v in idx.items()]}
     return MOCKS.get(name, {'ok': True, 'note': '%s 已执行' % name})
 
 
@@ -353,8 +425,12 @@ def run_one(key, system, tools, case, cond, rnd, compressed, max_hops):
         am['tool_calls'] = tcs
         msgs.append(am)
         for tc in tcs:
+            try:
+                tc_args = json.loads(tc['function'].get('arguments') or '{}')
+            except Exception:
+                tc_args = {}
             msgs.append({'role': 'tool', 'tool_call_id': tc['id'],
-                         'content': json.dumps(mock_result(tc['function']['name']),
+                         'content': json.dumps(mock_result(tc['function']['name'], tc_args),
                                                ensure_ascii=False)})
 
     return dict(base, got=called[-1] if called else None,
@@ -469,8 +545,10 @@ def report(rows, conds):
 
 def cmd_run(a):
     key = read_api_key()
-    mem, skills = load_user_context()
+    mem, skills = load_user_context(a.no_skills)
     system = build_system(mem, skills)
+    if a.no_skills:
+        print('!! --no-skills：已去掉 skill 目录，用于测模板本身有没有用')
     if a.system == 'bare':
         system = '你是运行在 AutoCAD 内部的 CAD 助手，可以调用工具直接读写当前图纸。'
         print('!! bare 模式：已去掉全部硬性规则')
@@ -546,6 +624,8 @@ def main():
     r.add_argument('--workers', type=int, default=8, help='并发（默认 8）')
     r.add_argument('--max-hops', type=int, default=6, help='单条最多允许几次工具调用')
     r.add_argument('--system', default='full', choices=['full', 'bare'])
+    r.add_argument('--no-skills', action='store_true',
+                   help='不把 skill 目录放进 system prompt，用于测模板本身有没有用')
     r.add_argument('--ids', nargs='*', help='只跑指定 case')
     r.add_argument('--out', help='结果文件路径')
     r.add_argument('--force', action='store_true', help='两边 schema 一致时也照跑（测噪声基线）')
