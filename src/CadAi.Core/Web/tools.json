@@ -442,7 +442,7 @@
     "type": "function",
     "function": {
       "name": "draw_entities",
-      "description": "按数组批量绘制几何/文字/表格。一次调用可绘制多个实体，减少往返。坐标系为 WCS 世界坐标（未设置 UCS 时与 UCS 一致）。每个实体可单独指定线型和线型比例（如虚线、点划线）。表格 rows 为二维字符串数组，首行视为表头。",
+      "description": "按数组批量绘制几何/文字/表格，一次调用可画多个实体。支持 line、polyline（含圆弧段，用 bulges 给凸度）、circle、arc、ellipse、spline、hatch、block（插入已有块定义）、dimension（对齐/线性标注）、text、mtext、point、table。坐标系为 WCS（未设 UCS 时与 UCS 一致）。每个实体可单独指定线型和线型比例。表格 rows 为二维字符串数组，首行视为表头。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -467,6 +467,11 @@
                     "polyline",
                     "circle",
                     "arc",
+                    "ellipse",
+                    "spline",
+                    "hatch",
+                    "block",
+                    "dimension",
                     "text",
                     "mtext",
                     "point",
@@ -481,15 +486,30 @@
                       "type": "number"
                     }
                   },
-                  "description": "line: 2 点；polyline: N 点；circle/arc/text: 第 1 点为圆心或插入点"
+                  "description": "line: 2 点；polyline/spline: N 个顶点；circle/arc: 第 1 点为圆心；ellipse: 第 1 点为中心；hatch: 3 个以上边界顶点；block: 第 1 点为插入点；dimension: 尺寸界线起点 1、起点 2、尺寸线位置点，共 3 点；text/mtext: 第 1 点为插入点"
                 },
                 "closed": {
                   "type": "boolean",
-                  "description": "polyline 是否闭合"
+                  "description": "polyline / spline 是否闭合"
+                },
+                "bulges": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "polyline 凸度数组，与 points 一一对应，第 i 个作用于 i→i+1 段。值为 tan(包角/4)：0 直段、1 为半圆、正数逆时针鼓出、负数顺时针。圆弧段用它画"
                 },
                 "radius": {
                   "type": "number",
                   "description": "circle/arc 半径"
+                },
+                "major_radius": {
+                  "type": "number",
+                  "description": "ellipse 长半轴长度，必须大于 0"
+                },
+                "minor_radius": {
+                  "type": "number",
+                  "description": "ellipse 短半轴长度，必须大于 0 且不超过长半轴"
                 },
                 "start_angle_deg": {
                   "type": "number",
@@ -516,7 +536,7 @@
                 },
                 "rotation_deg": {
                   "type": "number",
-                  "description": "文字旋转角"
+                  "description": "text/mtext 旋转角；ellipse 长轴方向；block 插入旋转角（度）"
                 },
                 "color": {
                   "type": "integer",
@@ -529,6 +549,57 @@
                 "linetype_scale": {
                   "type": "number",
                   "description": "本实体线型比例，必须大于 0。线型图案太密（看着像实线）时放大：1:100 出图常用 50~100"
+                },
+                "fit_tolerance": {
+                  "type": "number",
+                  "description": "spline 拟合容差，0 表示曲线精确过每个点"
+                },
+                "pattern": {
+                  "type": "string",
+                  "description": "hatch 图案名，默认 SOLID 实心。可用 acad.pat 预定义名：ANSI31 斜线、ANSI37 交叉线、LINE、NET"
+                },
+                "pattern_scale": {
+                  "type": "number",
+                  "description": "hatch 图案比例，图案太密刷成一片时放大"
+                },
+                "pattern_angle_deg": {
+                  "type": "number",
+                  "description": "hatch 图案角度（度）"
+                },
+                "block": {
+                  "type": "string",
+                  "description": "block 要插入的块定义名，必须已存在于图中"
+                },
+                "scale": {
+                  "type": "number",
+                  "description": "block 插入等比例，默认 1"
+                },
+                "scale_xyz": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "block 各向不等比例 [x, y] 或 [x, y, z]，给定则忽略 scale"
+                },
+                "dim_type": {
+                  "type": "string",
+                  "enum": [
+                    "aligned",
+                    "linear"
+                  ],
+                  "description": "dimension 标注类型：aligned 对齐标注（沿两点方向）、linear 线性标注（默认水平）"
+                },
+                "dim_rotation_deg": {
+                  "type": "number",
+                  "description": "dim_type=linear 时的尺寸线方向，0 为水平"
+                },
+                "dim_style": {
+                  "type": "string",
+                  "description": "标注样式名，省略用当前样式"
+                },
+                "dim_text": {
+                  "type": "string",
+                  "description": "替换默认测量值显示的文字，如 <>\\X附加说明；省略显示实测尺寸"
                 },
                 "rows": {
                   "type": "array",

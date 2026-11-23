@@ -288,6 +288,31 @@ namespace CadAi.Harness
             }
             Check("schema 不带扩展字段", leaked == 0, "发给模型的 35 个工具都不含 x-cadai", ref fails);
 
+            // draw_entities 的 kind 枚举与参数声明必须同步：给 kind 加了值却忘了声明参数，
+            // 传上去会被 _ignored_args 当成键名拼错，模型会以为自己写错了
+            var drawFn = ToolCatalog.Schemas
+                .Select(x => x["function"] as JObject)
+                .FirstOrDefault(f => f != null && (f["name"] ?? "").ToString() == "draw_entities");
+            var drawItem = drawFn == null ? null
+                : drawFn["parameters"]?["properties"]?["entities"]?["items"]?["properties"] as JObject;
+
+            var kindEnum = drawItem == null ? null : drawItem["kind"]?["enum"] as JArray;
+            var kinds = kindEnum == null ? new string[0] : kindEnum.Select(x => x.ToString()).ToArray();
+            var missKinds = new[] { "ellipse", "spline", "hatch", "block", "dimension" }
+                .Where(k => !kinds.Contains(k)).ToArray();
+            Check("draw_entities 覆盖新图元", drawItem != null && missKinds.Length == 0,
+                "缺 " + string.Join(",", missKinds), ref fails);
+
+            var wantKeys = new[] { "bulges", "major_radius", "minor_radius", "fit_tolerance",
+                                   "pattern", "pattern_scale", "pattern_angle_deg",
+                                   "block", "scale", "scale_xyz",
+                                   "dim_type", "dim_rotation_deg", "dim_style", "dim_text" };
+            var missKeys = drawItem == null
+                ? wantKeys
+                : wantKeys.Where(k => drawItem[k] == null).ToArray();
+            Check("新图元参数已声明", missKeys.Length == 0,
+                "未声明会被 _ignored_args 误报成拼错：" + string.Join(",", missKeys), ref fails);
+
             // 反向：元数据本身必须读得到，否则标题会退回英文工具名
             var noMeta = 0;
             foreach (var name in names) if (ToolCatalog.Meta(name) == null) noMeta++;

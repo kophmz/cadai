@@ -169,7 +169,7 @@ namespace CadAi.Acad
                     if (s == null) throw new Exception("实体定义不是对象");
 
                     var kind = (s["kind"] ?? "").ToString().ToLowerInvariant();
-                    Entity ent = Build(kind, s, db);
+                    Entity ent = Build(kind, s, db, tr);
                     if (ent == null) throw new Exception("未知 kind：" + kind);
 
                     ent.Layer = layer;
@@ -212,7 +212,7 @@ namespace CadAi.Acad
             return res;
         }
 
-        private Entity Build(string kind, JObject s, Database db)
+        private Entity Build(string kind, JObject s, Database db, Transaction tr)
         {
             switch (kind)
             {
@@ -226,9 +226,20 @@ namespace CadAi.Acad
                 {
                     var pts = Points(s);
                     if (pts.Count < 2) throw new Exception("polyline 至少需要两个点");
+                    // 凸度 = tan(包角/4)：正逆时针鼓出，0 为直段。第 i 个凸度作用于 i -> i+1 段，
+                    // 闭合时最后一个作用于末点 -> 首点。
+                    var bulges = s["bulges"] as JArray;
                     var pl = new Polyline();
                     for (int i = 0; i < pts.Count; i++)
-                        pl.AddVertexAt(i, new Point2d(pts[i].X, pts[i].Y), 0, 0, 0);
+                    {
+                        double b = 0;
+                        if (bulges != null && i < bulges.Count && bulges[i].Type != JTokenType.Null)
+                        {
+                            b = bulges[i].Value<double>();
+                            if (Math.Abs(b) > 1e6) throw new Exception("第 " + i + " 个凸度过大：" + b);
+                        }
+                        pl.AddVertexAt(i, new Point2d(pts[i].X, pts[i].Y), b, 0, 0);
+                    }
                     if (s["closed"] != null) pl.Closed = s["closed"].Value<bool>();
                     return pl;
                 }
@@ -279,11 +290,144 @@ namespace CadAi.Acad
                     if (pts.Count < 1) throw new Exception("point 缺少坐标");
                     return new DBPoint(pts[0]);
                 }
+                case "ellipse":
+                {
+                    var c = FirstPoint(s);
+                    double maj = s["major_radius"] != null ? s["major_radius"].Value<double>() : 0;
+                    double min = s["minor_radius"] != null ? s["minor_radius"].Value<double>() : 0;
+                    if (maj <= 0) throw new Exception("ellipse 需要 major_radius 且大于 0");
+                    if (min <= 0) throw new Exception("ellipse 需要 minor_radius 且大于 0");
+                    if (min > maj) throw new Exception("minor_radius(" + min + ") 不能大于 major_radius(" + maj + ")，长短轴反了");
+                    double rot = (s["rotation_deg"] != null ? s["rotation_deg"].Value<double>() : 0) * Math.PI / 180.0;
+                    // 长轴是带长度的向量（长度 = 长半轴），不是单位方向
+                    var axis = new Vector3d(Math.Cos(rot) * maj, Math.Sin(rot) * maj, 0);
+                    // 6 参版本：0 ~ 2π 才是完整椭圆，少了角度参数画不出
+                    return new Ellipse(c, Vector3d.ZAxis, axis, min / maj, 0, 2 * Math.PI);
+                }
+                case "spline":
+                {
+                    var pts = Points(s);
+                    if (pts.Count < 2) throw new Exception("spline 至少需要两个拟合点");
+                    var col = new Point3dCollection();
+                    foreach (var p in pts) col.Add(p);
+                    double tol = s["fit_tolerance"] != null ? s["fit_tolerance"].Value<double>() : 0;
+                    if (tol < 0) throw new Exception("fit_tolerance 不能为负");
+                    // order=3 即三次样条；拟合点版本（不是控制点版本），曲线过每一点。
+                    // Curve.Closed 只读，闭合只能靠 isPeriodic 构造参数。
+                    bool closedSp = s["closed"] != null && s["closed"].Value<bool>();
+                    if (closedSp) return new Spline(col, true, KnotParameterizationEnum.Chord, 3, tol);
+                    return new Spline(col, 3, tol);
+                }
+                case "hatch":
+                {
+                    var pts = Points(s);
+                    if (pts.Count < 3) throw new Exception("hatch 边界至少需要 3 个点");
+                    var pattern = (s["pattern"] ?? "SOLID").ToString().Trim().ToUpperInvariant();
+                    if (pattern.Length == 0) pattern = "SOLID";
+
+                    var loop = new Point2dCollection();
+                    foreach (var p in pts) loop.Add(new Point2d(p.X, p.Y));
+
+                    var h = new Hatch();
+                    h.SetDatabaseDefaults(db);
+                    try { h.SetHatchPattern(HatchPatternType.PreDefined, pattern); }
+                    catch (Exception)
+                    {
+                        throw new Exception("填充图案不存在：" + pattern
+                            + "（用 SOLID 实心，或 acad.pat 里的名字如 ANSI31 / ANSI37 / LINE / NET）");
+                    }
+                    double ps = s["pattern_scale"] != null ? s["pattern_scale"].Value<double>() : 0;
+                    if (ps > 0) h.PatternScale = ps;
+                    double pa = s["pattern_angle_deg"] != null ? s["pattern_angle_deg"].Value<double>() : 0;
+                    if (pa != 0) h.PatternAngle = pa * Math.PI / 180.0;
+
+                    // 三参版本必须带凸度集合（与顶点一一对应），传空集合会按段数越界
+                    var bulgesOut = new DoubleCollection();
+                    for (int i = 0; i < pts.Count; i++) bulgesOut.Add(0);
+                    h.AppendLoop(HatchLoopTypes.External, loop, bulgesOut);
+                    // 不 Evaluate 的填充只存边界、不显示，是最常见的"画了但看不见"
+                    h.EvaluateHatch(true);
+                    return h;
+                }
+                case "block":
+                case "insert":
+                {
+                    var name = (s["block"] ?? "").ToString().Trim();
+                    if (name.Length == 0) throw new Exception("block 需要一个块名");
+
+                    var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+                    if (!bt.Has(name)) throw new Exception("块定义不存在：" + name + "（现有：" + BlockNames(bt, tr) + "）");
+                    var btr = (BlockTableRecord)tr.GetObject(bt[name], OpenMode.ForRead);
+                    if (btr.IsLayout) throw new Exception("不能插入布局块：" + name);
+
+                    var br = new BlockReference(FirstPoint(s), btr.ObjectId);
+                    if (s["scale_xyz"] != null)
+                    {
+                        var arr = s["scale_xyz"] as JArray;
+                        if (arr == null || arr.Count < 2) throw new Exception("scale_xyz 需要 [x, y] 或 [x, y, z]");
+                        double sx = arr[0].Value<double>();
+                        double sy = arr[1].Value<double>();
+                        double sz = arr.Count > 2 ? arr[2].Value<double>() : sx;
+                        if (sx <= 0 || sy <= 0 || sz <= 0) throw new Exception("scale_xyz 各分量必须大于 0");
+                        br.ScaleFactors = new Scale3d(sx, sy, sz);
+                    }
+                    else if (s["scale"] != null)
+                    {
+                        double sc = s["scale"].Value<double>();
+                        if (sc <= 0) throw new Exception("scale 必须大于 0");
+                        br.ScaleFactors = new Scale3d(sc, sc, sc);
+                    }
+                    if (s["rotation_deg"] != null)
+                        br.Rotation = s["rotation_deg"].Value<double>() * Math.PI / 180.0;
+                    return br;
+                }
+                case "dimension":
+                {
+                    var pts = Points(s);
+                    if (pts.Count < 3)
+                        throw new Exception("dimension 需要 3 个点：两条尺寸界线的起点 + 尺寸线位置点");
+
+                    var typ = (s["dim_type"] ?? "aligned").ToString().Trim().ToLowerInvariant();
+                    var style = (s["dim_style"] ?? "").ToString().Trim();
+                    // 构造函数要的是样式 ObjectId 而不是名字；空 = 用当前标注样式
+                    ObjectId styleId = db.Dimstyle;
+                    if (style.Length > 0)
+                    {
+                        var dst = (DimStyleTable)tr.GetObject(db.DimStyleTableId, OpenMode.ForRead);
+                        if (!dst.Has(style)) throw new Exception("标注样式不存在：" + style);
+                        styleId = dst[style];
+                    }
+                    var text = (s["dim_text"] ?? "").ToString();
+
+                    if (typ == "aligned")
+                        return new AlignedDimension(pts[0], pts[1], pts[2], text, styleId);
+                    if (typ == "linear" || typ == "rotated")
+                    {
+                        double rot = (s["dim_rotation_deg"] != null ? s["dim_rotation_deg"].Value<double>() : 0)
+                                     * Math.PI / 180.0;
+                        return new RotatedDimension(rot, pts[0], pts[1], pts[2], text, styleId);
+                    }
+                    throw new Exception("dim_type 只支持 aligned / linear：" + typ);
+                }
                 case "table":
                     return BuildTable(s, db);
                 default:
                     return null;
             }
+        }
+
+        /// <summary>列出可插入的块名（跳过布局块、匿名块、* 开头的内部块），最多 15 个。</summary>
+        private static string BlockNames(BlockTable bt, Transaction tr)
+        {
+            var names = new List<string>();
+            foreach (ObjectId bid in bt)
+            {
+                var btr = (BlockTableRecord)tr.GetObject(bid, OpenMode.ForRead);
+                if (btr.IsLayout || btr.IsAnonymous || btr.Name.StartsWith("*")) continue;
+                names.Add(btr.Name);
+                if (names.Count >= 15) { names.Add("…"); break; }
+            }
+            return names.Count == 0 ? "无可用块定义" : string.Join("、", names);
         }
 
         private Entity BuildTable(JObject s, Database db)
