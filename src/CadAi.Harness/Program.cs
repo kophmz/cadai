@@ -481,6 +481,60 @@ namespace CadAi.Harness
                 "最近的话不能被压掉", ref fails);
 
             Console.WriteLine();
+            Console.WriteLine("MCP 端点（McpServer）：");
+
+            // 假的执行器：叫 boom 的工具故意返回错误体，其余成功。
+            Func<string, JObject, string> fakeExec = (n, a) =>
+                n == "boom" ? "{\"error\":\"炸了\"}" : "{\"ok\":true,\"tool\":\"" + n + "\"}";
+
+            var list = JObject.Parse(McpServer.Handle(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}", fakeExec));
+            var mcpTools = (JArray)list["result"]["tools"];
+            Check("tools/list 数量与工具表一致", mcpTools.Count == ToolCatalog.Names.Length,
+                "实际 " + mcpTools.Count + " / 工具表 " + ToolCatalog.Names.Length, ref fails);
+            Check("每个工具都有 inputSchema",
+                mcpTools.All(t => t["name"] != null && t["inputSchema"] != null
+                                  && t["inputSchema"]["type"]?.ToString() == "object"),
+                "name / description / inputSchema 三件套齐全", ref fails);
+            Check("工具清单不含 x-cadai",
+                !list.ToString().Contains("x-cadai"), "扩展字段不该泄给外部客户端", ref fails);
+
+            var init = JObject.Parse(McpServer.Handle(
+                "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"initialize\",\"params\":"
+              + "{\"protocolVersion\":\"2025-03-26\",\"capabilities\":{},\"clientInfo\":{\"name\":\"t\",\"version\":\"1\"}}}",
+                fakeExec));
+            Check("initialize 回客户端要的版本",
+                init["result"]["protocolVersion"]?.ToString() == "2025-03-26",
+                "客户端只认自己发的版本，不能硬回最新的", ref fails);
+
+            Check("通知不产生响应体",
+                McpServer.Handle("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", fakeExec) == null,
+                "notifications/* 返回 null（HTTP 侧回 202）", ref fails);
+
+            var callOk = JObject.Parse(McpServer.Handle(
+                "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":"
+              + "{\"name\":\"get_drawing_info\",\"arguments\":{}}}", fakeExec));
+            Check("tools/call 包成 text content",
+                callOk["result"]["content"]?[0]?["type"]?.ToString() == "text"
+                && callOk["result"]["isError"]?.Value<bool>() == false,
+                "成功时 isError=false", ref fails);
+
+            var callBad = JObject.Parse(McpServer.Handle(
+                "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":"
+              + "{\"name\":\"boom\",\"arguments\":{}}}", fakeExec));
+            Check("工具报错时 isError=true", callBad["result"]["isError"]?.Value<bool>() == true,
+                "客户端据此判断失败，而不是去解析文本", ref fails);
+
+            var unknown = JObject.Parse(McpServer.Handle(
+                "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"nope\"}", fakeExec));
+            Check("未知方法回 -32601", unknown["error"]?["code"]?.Value<int>() == -32601,
+                "JSON-RPC 标准错误码", ref fails);
+
+            var badJson = JObject.Parse(McpServer.Handle("{不是json", fakeExec));
+            Check("坏 JSON 回 -32700", badJson["error"]?["code"]?.Value<int>() == -32700,
+                "Parse error", ref fails);
+
+            Console.WriteLine();
             Console.WriteLine(fails == 0 ? "全部通过。" : fails + " 项不通过。");
             return fails == 0 ? 0 : 1;
         }

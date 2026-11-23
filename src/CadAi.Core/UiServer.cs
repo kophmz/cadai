@@ -103,15 +103,7 @@ namespace CadAi.Core
             // 跨源网页读不到响应内容，但请求本身照样能发到、写操作照样会执行 —— 令牌不能省。
             if (path == "/api/tool" || path == "/api/tools")
             {
-                if (!TokenOk(req))
-                    return new HttpResponse
-                    {
-                        Status = 401,
-                        ContentType = "application/json; charset=utf-8",
-                        BodyBytes = Encoding.UTF8.GetBytes("{\"error\":" + MiniHttpServer.EscapeJson(
-                            "需要令牌：读 " + DataRoot.RuntimePath + " 里的 token，"
-                          + "放到 X-CadAI-Token 请求头（或 ?token= 参数）再请求。") + "}")
-                    };
+                if (!TokenOk(req)) return Unauthorized();
             }
 
             if (path == "/api/tools" && req.Method == "GET")
@@ -122,6 +114,40 @@ namespace CadAi.Core
                 };
 
             if (path == "/api/tool" && req.Method == "POST") return PostTool(req);
+
+            // MCP 端点（Streamable HTTP，无状态同步）。
+            // 与 /api/tool 是同一批工具、同一套参数体检，只是协议壳不同：
+            // 前者是 CadAI 自定的 {name,args}，后者是 JSON-RPC，好让外部 MCP 客户端直接用。
+            if (path == "/mcp")
+            {
+                if (!TokenOk(req)) return Unauthorized();
+
+                // GET 是客户端想开 SSE 长连接（可选能力，我们不做流式）。
+                // DELETE 是关闭会话（无状态，没有会话可关）。两者都明确回 405，
+                // 别回 404 —— 404 会让客户端以为地址写错了。
+                if (req.Method != "POST")
+                    return new HttpResponse
+                    {
+                        Status = 405,
+                        ContentType = "application/json; charset=utf-8",
+                        BodyBytes = Encoding.UTF8.GetBytes(
+                            "{\"error\":\"本端点只支持 POST（JSON-RPC，无状态，不提供 SSE 流）\"}")
+                    };
+
+                string rpc;
+                try { rpc = McpServer.Handle(req.Body, ExecuteToolCore); }
+                catch (Exception ex)
+                {
+                    rpc = "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32603,\"message\":"
+                        + MiniHttpServer.EscapeJson(ex.Message) + "}}";
+                }
+
+                // 通知（notifications/initialized 等）不该有响应体
+                if (rpc == null)
+                    return new HttpResponse { Status = 202, ContentType = null, BodyBytes = new byte[0] };
+
+                return HttpResponse.Json(rpc);
+            }
 
             if (path == "/api/cancel" && req.Method == "POST")
             {
@@ -139,6 +165,19 @@ namespace CadAi.Core
         {
             try { return _host.ContextBrief(); }
             catch (Exception ex) { return "上下文获取失败：" + ex.Message; }
+        }
+
+        /// <summary>工具通道（/api/tool、/mcp）缺令牌时的统一响应。</summary>
+        private static HttpResponse Unauthorized()
+        {
+            return new HttpResponse
+            {
+                Status = 401,
+                ContentType = "application/json; charset=utf-8",
+                BodyBytes = Encoding.UTF8.GetBytes("{\"error\":" + MiniHttpServer.EscapeJson(
+                    "需要令牌：读 " + DataRoot.RuntimePath + " 里的 token，"
+                  + "放到 X-CadAI-Token 请求头（或 ?token= 参数）再请求。") + "}")
+            };
         }
 
         /// <summary>令牌校验。支持请求头与 ?token= 两种写法（后者方便 curl 手测）。</summary>
@@ -199,32 +238,39 @@ namespace CadAi.Core
 
             var args = body["args"] as JObject ?? new JObject();
 
-            /* 参数体检：与面板对话（ChatSession 的 tool_calls 分支）走同一套判据。
-             *
-             * 旧实现把 args 原样转给工具，拼错的键名被工具静默忽略（默认值一掩盖，
-             * 返回值和正确调用一模一样）。走这条通道的恰恰是主代理 —— 一次静默就多烧一轮。
-             */
-            var verdict = ToolArgumentCheck.Inspect(name, args.ToString(Formatting.None));
-            if (!verdict.Ok)
-                return HttpResponse.Json(InvalidArgsJson(verdict));
-
-            var cleaned = verdict.Args ?? args;
-
             try
             {
-                var result = _host.Invoke(name, cleaned);
-                if (string.IsNullOrEmpty(result)) result = "{}";
-                result = WithIgnoredArgs(result, name, cleaned);
                 return new HttpResponse
                 {
                     ContentType = "application/json; charset=utf-8",
-                    BodyBytes = Encoding.UTF8.GetBytes(result)
+                    BodyBytes = Encoding.UTF8.GetBytes(ExecuteToolCore(name, args))
                 };
             }
             catch (Exception ex)
             {
                 return HttpResponse.Json("{\"error\":" + MiniHttpServer.EscapeJson(ex.Message) + "}");
             }
+        }
+
+        /// <summary>
+        /// 执行一个工具并返回它的 JSON —— /api/tool 与 /mcp 共用这一条路径。
+        ///
+        /// <para>
+        /// 参数体检必须留在这里，不能只在某一条通道上做：走这两条通道的恰恰是外部
+        /// 编排器/客户端，一次静默忽略（比如把 points 写成 p1/p2）就多烧一整轮，
+        /// 而且它看不出自己错了。
+        /// </para>
+        /// </summary>
+        private string ExecuteToolCore(string name, JObject args)
+        {
+            var verdict = ToolArgumentCheck.Inspect(name, args.ToString(Formatting.None));
+            if (!verdict.Ok) return InvalidArgsJson(verdict);
+
+            var cleaned = verdict.Args ?? args;
+
+            var result = _host.Invoke(name, cleaned);
+            if (string.IsNullOrEmpty(result)) result = "{}";
+            return WithIgnoredArgs(result, name, cleaned);
         }
 
         /// <summary>体检不通过的返回，按工程统一错误协议给出。</summary>
