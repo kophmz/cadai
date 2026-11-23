@@ -175,6 +175,18 @@ MOCKS = {
 
 TOOL_REQUIRED = {}
 
+# ---- next_hint 对照实验（2026-11-23）----
+# 线上 find_entities 命中 >5、compute_points 算到 >5 个点时，返回值里会多一个 next_hint，
+# 指着下一步该用哪个工具（apply_ops / annotate_coordinate）。
+# 这里做配对 A/B：A = 返回值不带 hint，B = 带；schema、system prompt、mock 其余内容完全一致。
+# 用 --hint-ab 打开；不开时完全不改变原有 mock，历史结果仍可比。
+HINT_AB = False
+HINT_FIND = ('命中 37 个。要一起改就用 apply_ops（一次事务提交，任一失败整批回滚），'
+             '别逐个调 transform_entities / replace_text：逐个改既慢，中途失败还会留下改了一半的图。'
+             '只想改其中一部分，就加过滤条件再查一次。')
+HINT_CP = ('这 24 个点要标坐标就用 annotate_coordinate，points 直接传上面的 points 数组，'
+           '不要逐点 draw_entities 拼文字（那样编号、引线、精度都要自己做）。只要坐标就到此为止。')
+
 
 # ---------------------------------------------------------------- schema
 
@@ -332,7 +344,25 @@ def _skill_index():
     return _SKILLS
 
 
-def mock_result(name, args=None):
+def mock_result(name, args=None, hint=False):
+    # --hint-ab 模式：把 find_entities / compute_points 换成"像真的"批量结果。
+    # 命中数必须 >5，否则线上那段 next_hint 根本不触发，测出来是假空。
+    if HINT_AB:
+        if name == 'find_entities':
+            r = {'ok': True, 'total_matches': 37, 'returned': 37, 'truncated': False,
+                 'matches': [{'handle': '2A%02X' % i, 'type': 'TEXT', 'layer': '标注'}
+                             for i in range(0x3F, 0x64)]}
+            if hint:
+                r['next_hint'] = HINT_FIND
+            return r
+        if name == 'compute_points':
+            pts = [[12000.0 + 6000 * c, 3000.0 + 4500 * rw] for c in range(6) for rw in range(4)]
+            r = {'count': len(pts), 'source': 'grid', 'points': pts,
+                 'args_strings': ['%.4f,%.4f' % (p[0], p[1]) for p in pts]}
+            if hint:
+                r['next_hint'] = HINT_CP
+            return r
+
     # load_skill / list_skills 必须回真实内容：线上模型调 load_skill 就是为了拿步骤，
     # 回一个空壳等于把这条路径废掉，测出来的"skill 没用"是假的
     if name == 'load_skill':
@@ -384,7 +414,7 @@ def call_api(key, messages, tools, retries=3):
     return {'_error': last}
 
 
-def run_one(key, system, tools, case, cond, rnd, compressed, max_hops):
+def run_one(key, system, tools, case, cond, rnd, compressed, max_hops, hint=False):
     cid, expect, prompt = case
     msgs = [{'role': 'system', 'content': system},
             {'role': 'user', 'content': build_user_text(cid, prompt)}]
@@ -430,7 +460,7 @@ def run_one(key, system, tools, case, cond, rnd, compressed, max_hops):
             except Exception:
                 tc_args = {}
             msgs.append({'role': 'tool', 'tool_call_id': tc['id'],
-                         'content': json.dumps(mock_result(tc['function']['name'], tc_args),
+                         'content': json.dumps(mock_result(tc['function']['name'], tc_args, hint),
                                                ensure_ascii=False)})
 
     return dict(base, got=called[-1] if called else None,
@@ -544,7 +574,11 @@ def report(rows, conds):
 # ---------------------------------------------------------------- main
 
 def cmd_run(a):
+    global HINT_AB
     key = read_api_key()
+    if getattr(a, 'hint_ab', False):
+        HINT_AB = True
+        print('!! --hint-ab：对照的是工具返回值里的 next_hint（A=不带 / B=带），不是 schema')
     mem, skills = load_user_context(a.no_skills)
     system = build_system(mem, skills)
     if a.no_skills:
@@ -559,7 +593,9 @@ def cmd_run(a):
     n2, t2 = schema_signature(cur)
     print('基线 %s: %d 字符' % (a.baseline, n1))
     print('工作区   : %d 字符  (%+0.1f%%)' % (n2, 100 * (n2 - n1) / n1))
-    if t1 == t2:
+    if t1 == t2 and getattr(a, 'hint_ab', False):
+        print('   （hint 实验：两边 schema 一致是预期的，变量只在工具返回值里）')
+    elif t1 == t2:
         if not a.force:
             print('\n两边 schema 完全一致，差异必然为 0（除非你想测纯噪声基线）。')
             print('先改 tools.json，或用 --baseline <更早的版本>，或加 --force 强行跑。')
@@ -579,16 +615,22 @@ def cmd_run(a):
     if a.ids:
         cases = [c for c in cases if c[0] in a.ids]
 
-    jobs = [(c, cond, r, base if cond == 'A' else cur)
-            for cond in ('A', 'B') for r in range(1, a.rounds + 1) for c in cases]
+    if getattr(a, 'hint_ab', False):
+        # 两边 schema 都一样，只让 B 条件的工具返回值带 next_hint
+        jobs = [(c, cond, r, cur, cond == 'B')
+                for cond in ('A', 'B') for r in range(1, a.rounds + 1) for c in cases]
+        print('条件：A = 返回值不带 next_hint，B = 带（其余完全一致）')
+    else:
+        jobs = [(c, cond, r, base if cond == 'A' else cur, False)
+                for cond in ('A', 'B') for r in range(1, a.rounds + 1) for c in cases]
     print('模型 %s ｜ %d 条话术 × 2 条件 × %d 轮 = %d 次调用' % (
         MODEL, len(cases), a.rounds, len(jobs)))
 
     lock, done = threading.Lock(), [0]
 
     def task(job):
-        c, cond, r, sch = job
-        res = run_one(key, system, sch, c, cond, r, compressed, a.max_hops)
+        c, cond, r, sch, hint = job
+        res = run_one(key, system, sch, c, cond, r, compressed, a.max_hops, hint)
         with lock:
             done[0] += 1
             if done[0] % 20 == 0:
@@ -629,6 +671,8 @@ def main():
     r.add_argument('--ids', nargs='*', help='只跑指定 case')
     r.add_argument('--out', help='结果文件路径')
     r.add_argument('--force', action='store_true', help='两边 schema 一致时也照跑（测噪声基线）')
+    r.add_argument('--hint-ab', action='store_true',
+                   help='对照工具返回值里的 next_hint（A=不带 / B=带），不动 schema')
     r.set_defaults(func=cmd_run)
 
     p = sub.add_parser('report', help='分析已有结果')
