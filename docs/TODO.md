@@ -130,26 +130,41 @@ commit `5cad71a`（2026-11-25）。32 条真机断言全过，`test_doctools` 25
 
 **验收**：`tools/test_batch_atomic.py` 32 条，核心是「失败时图上实体数不变」这类硬证据。
 
-#### T18 `read_file` 解压上限
+#### T18 `read_file` 解压上限 ✅ 已闭合
 
-**实测**：压缩比 212:1、解压 30.9MB 的 xlsx → 2.09 秒照读不误，零拒绝。
+commit `c9303e9`（2026-11-25）。11 条断言全过，四项回归全过。
+
+**实测（改前）**：压缩比 212:1、解压 30.9MB 的 xlsx → 2.09 秒照读不误，零拒绝。
 `AcadXlsxTools.cs:180` 是 `XDocument.Load(entry.Open())`，全量进 DOM。
 
-**修法**（业界三件套）：`entry.Length` 判比率（>100:1 拒）与绝对值（>100MB 拒）→ 限长 Stream 兜住伪造 Length → 只读需要的 entry。
+**修法**（业界三件套）：新增 `ZipGuard.cs` —— 解压前按中央目录声明的大小判三条（单条 >100MB /
+总量 >300MB / 压缩比 >100:1）；读时再用 `CappedStream` 数一遍字节（声明的 Length 可以伪造）；
+xlsx 的 4 处、docx 的 1 处 `entry.Open()` 全部走它。
 
-**验收**：`tools/test_readfile.py` 4 条（构造炸弹拒 / 正常 xlsx 放行 / 正常 docx 放行 / 伪造 Length 被兜住）。
+**验收**：`tools/test_readfile.py` 11 条 —— 212:1 的炸弹拒、单条 124MB 的拒（命中单条上限而非比率）、
+正常 xlsx/docx 放行且内容正确、拒绝时 detail 给足数字。
 
 ### P1 · 主体
 
-#### T3 `check_drawing` 加 `requirements`
+#### T3 `check_drawing` 加 `requirements` ✅ 已闭合
 
-6 种正交 kind：`text_exists` / `text_value` / `count` / `property` / `measure` / `contain`。
+commit `eeb3e8e`（2026-11-25）。32 条断言全过，四项回归全过，`routing_bench` 7 case 配对 p=1.000 零退化。
+
+6 种正交 kind：`text_exists` / `text_value` / `count` / `property` / `measure` / `contain`
+（`text_forbid` 用 `text_exists{max:0}` 表达，少一个 kind）。
 判定六档 `pass / fail / unknown / unsupported / ambiguous / not_applicable`，**后四档不算通过**。
-行业语义放参数与模板（`users/requirements/输电线路.md`），**不按行业命名 kind**。
+行业语义放参数与模板，**不按行业命名 kind**。
 
-不传 `requirements` 时 `ok` 语义完全不变，只多 `coverage`。
+不传 `requirements` 时 `ok` 语义完全不变，只多 `coverage`；`coverage.fixed_checks` 把
+「没请求」与「请求了没查成」（字体扫描抛异常）分开记。
 
-#### T4 提示词口径（`unknown` 说"没测到"，不说"不合格"）
+新增 `AcadCheckRequirements.cs`；`tools/test_check_requirements.py` 32 条覆盖六种 kind 的正反例、
+`unknown` 与 `fail` 分开、`ok` 语义不变、`violations` 带 handle、`range_seen` 给实测范围。
+
+#### T4 提示词口径 ✅ 已闭合
+
+同 commit。`Prompts.cs` 新增 4.10.2（怎么用 requirements）与 4.10.3（**unknown 说"没测到"，
+不说"不合格"**——假失败比假通过更伤信任，用户会去改本来没问题的地方）。
 
 ### P2 · 补齐能力
 
