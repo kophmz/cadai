@@ -108,26 +108,27 @@ return false;          // ← 只认这两个键
 
 ### P0 · 现状是错的（不是缺功能，是有 bug）
 
-#### T21 批量工具的失败信号统一
+#### T21 批量写工具统一为 atomic ✅ 已闭合
 
-**修法**（在统一出口归一化，不逐个改 7 处）：
+commit `5cad71a`（2026-11-25）。32 条真机断言全过，`test_doctools` 25 项、`test_writefile` 18 条回归全过。
 
-三态，不是二态：
+**方案在实施中被推翻一次**（原方案见 `DECISIONS.md` §5）：原打算「出口补 `partial` 三态，不整批回滚」。
+比对行业判据后改掉：
 
-| 情况 | `status` | `ok` | `StepTitles.Failed()` | 前端 |
-|---|---|---|---|---|
-| `succeeded>0, failed==0` | `ok` | true | false | 绿勾 |
-| `succeeded>0, failed>0` | **`partial`** | **false** | **false**（不算失败，但必须显眼） | **黄条** |
-| `succeeded==0, failed>0` | **`error`** | false | **true** | 红叉 |
+> **"Use atomic semantics when a half-applied batch would leave data in an invalid business state."**
+> **"phased validation"**：语法层先过，过了才进结构层——否则一个根因炸出几十条噪音。
+> **"for orthogonal failures... describe all errors at once"**：handle 数组彼此正交，必须一次报全。
 
-- 不改批量语义：5 个画成 4 个仍是 4 个，不整批回滚
-- 但**不再静默**：`partial` 显黄条并说明「N 个成功、M 个失败，失败原因…」
-- `Failed()` 扩展：认 `status == "error"`
-- 归一化放在 `AcadToolHost` 的统一返回处（与 `WithIgnoredArgs` 同一位置），7 处工具都不必改
+半改的图纸正是「无效业务状态」（用户看不出哪几处改了），所以取 atomic，与 `apply_ops` 一致。
+`partial` 状态随之不需要了——atomic 之后只有 ok / error 两态。
 
-**为什么不整批回滚**：`apply_ops` 已经是原子批，用户要原子就用它。`transform_entities`/`draw_entities` 保持"能做几个做几个"，但必须报告清楚。
+**范围修正**：grep 到的 7 处里，`apply_ops` 已经是 atomic（`status:error` + `rolled_back`），
+`measure` 是只读工具（`failed` 只表示「有些实体测不出量」）→ **实际改 5 个**。
 
-**验收**：构造 7 个失败场景（每个工具一个），确认 `status` 与 `ok` 正确；Harness 加 3 条断言（全成/部分/全败）；`test_doctools` 25 项回归。
+**实现**：新增 `BatchWrite.cs`（预检两层 + 统一返回体），5 个工具改造；旧字段
+`succeeded`/`created`/`deleted`/`changed_texts` 保留，向后兼容。
+
+**验收**：`tools/test_batch_atomic.py` 32 条，核心是「失败时图上实体数不变」这类硬证据。
 
 #### T18 `read_file` 解压上限
 
