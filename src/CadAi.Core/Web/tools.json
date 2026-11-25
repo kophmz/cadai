@@ -341,7 +341,7 @@
     "type": "function",
     "function": {
       "name": "write_file",
-      "description": "把文本写入本机文件（UTF-8）。默认只预览不落盘。目标已存在时 mode 必须显式给 overwrite 或 append。不能写二进制，不能删除或改名。",
+      "description": "把文本写入本机文件（UTF-8）。默认只预览不落盘。目标已存在时 mode 必须显式给 overwrite 或 append。不能写二进制，不能删除或改名。脚本类（.lsp/.scr/.pgp/.fmp）与 acad*.lsp、acaddoc.lsp 拒写，没有放行开关。",
       "parameters": {
         "type": "object",
         "properties": {
