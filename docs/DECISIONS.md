@@ -50,9 +50,19 @@
 
 ### Q-1 net472 包（AutoCAD 2015–2024）还有没有实际用户？
 
-- 影响：决定 T8（net472 验 undo）、T14（net472 的 UI/WebView2）、T15（`capture_view.target` 跨版本）是「验」还是「彻底不提」。
-- 当前判断：`AcadJournal` 用的全是 2010 年前的 API（`Clone` / `AppendEntity` / `UserData`），跨版本风险极低，倾向于不验。
-- 但这是**用户群问题，不是技术问题**，我判断不了。
+**状态：✅ 已验（2026-11-25）** —— 用户要求「net472 也搞了」，直接在 AutoCAD 2026 上验了：
+
+- 做法：`PackageContents.xml` 的 2025-2027 段临时把 `ModuleName` 指向 `net472-acad2015-2024`，
+  重启后用**进程模块表**确认确实加载了 `net472-acad2015-2024\CadAi.Acad.dll`（不是 net8）
+- 结果：**7 项回归全过**（`fix 7 / regress 0`）—— `undo`、`capture_view.target`、
+  requirements、计划指纹、atomic、mirror、offset 全部正常
+- 验完已把 `PackageContents.xml` 改回 net8，并用模块表复查确认
+
+**仍未验的只有面板 UI（T14）**：面板要敲 `AICHAT` 才创建，无头环境看不到；
+枚举窗口确认「默认不创建面板」是设计行为，不能据此判定 net472 坏了。要确认就人工敲一次 `AICHAT`。
+
+原技术判断（本次验证支持它）：`AcadJournal` 用的全是 2010 年前的 API
+（`Clone` / `AppendEntity` / `UserData`），跨版本风险极低。
 
 ---
 
