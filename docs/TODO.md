@@ -19,7 +19,7 @@
 
 | 区 | 编号 | 项数 | 前置决策 |
 |---|---|---|---|
-| P0 立即做 | T0, T1a, T1b | 3 | 无 |
+| P0 立即做 | T1a, T1b（T0 ✅ 已闭合） | 2 | 无 |
 | P1 主体 | T3, T4 | 2 | D1（可从记忆定） |
 | P2 护栏 | T5, T6, T7, T19 | 4 | 无 |
 | P3 未闭合 | T8 ~ T18 | 11 | 按需 |
@@ -30,9 +30,14 @@
 
 ## P0 · 立即做
 
-### T0 提交 undo 整套改动
+### T0 提交 undo 整套改动 ✅ 已闭合
 
-工作区现状（已核对 `git status`）：
+commit `6753042`（2026-11-25），5 文件 / +577 −17；`git status` 干净。
+
+- 构建：`dotnet build src/CadAi.Acad/CadAi.Acad.csproj -c Release -t:Rebuild` → net472 + net8.0-windows **0 错误**（仅原有 WindowsBase 警告）
+- 顺手清理：删掉未被引用的 `KeyOf`；每次 `Undo` 开头重置 `LastError`（否则上一次的失败原因会被挂到本次 `warning` 上，属误导性假失败）
+
+提交前的工作区状态（留档）：
 
 ```
 ?? src/CadAi.Acad/AcadJournal.cs            新增，约 380 行
@@ -43,11 +48,10 @@
 ```
 
 11-24 已验：15 个真机用例 + `test_doctools` 25 项 + `routing_bench --ids U1 U2` 6/6。
-**未提交 = 一次 `git checkout` 就全丢。**
 
 - 动作：`git add` 上述 5 项 → commit（说明写清「方案 A 自建账簿替换命令投递」）
 - 验收：`git log --oneline -1` 有该项；`git status --porcelain` 为空
-- 注意：`AcadToolHost.cs.bak` 不进仓库（确认 `.gitignore` 已覆盖）
+- 注意：`AcadToolHost.cs.bak` 不进仓库（`*.bak` 已在 `.gitignore:13` 覆盖，已 `check-ignore` 确认）
 
 ### T1a `write_file` 拒绝可执行文本扩展名
 
