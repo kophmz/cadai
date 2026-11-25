@@ -199,6 +199,30 @@ def main() -> int:
     d = r["data"]
     check("status=ok 且改了 2 处", d.get("status") == "ok" and d.get("changed_texts") == 2, d)
 
+    print("\n9d) T9：图层状态与字体也能撤销")
+    r = cad.call("draw_entities", {"layer": "L-T9", "entities": [
+        {"kind": "line", "points": [[0, 4000], [10, 4000]]}]})
+    check("建了 L-T9 图层", r["data"].get("created") == 1, r["data"])
+
+    def layer_state(name):
+        info = cad.call("get_drawing_info", {})["data"]
+        for l in info.get("layers") or []:
+            if l.get("name") == name:
+                return l
+        return {}
+
+    before = layer_state("L-T9")
+    check("初始是开着的", before.get("on") is True, before)
+
+    r = cad.call("set_layer_state", {"layers": ["L-T9"], "on": False})
+    check("关层成功", (r["data"].get("layers_changed") or []) == ["L-T9"], r["data"])
+    check("现在关着", layer_state("L-T9").get("on") is False, layer_state("L-T9"))
+
+    r = cad.call("undo", {"steps": 1})
+    d = r["data"]
+    check("undo 成功", d.get("undone") == 1, d)
+    check("图层回到打开状态", layer_state("L-T9").get("on") is True, layer_state("L-T9"))
+
     print("\n10) 收尾：check_drawing 不该因为这次改造误报")
     r = cad.call("check_drawing", {})
     check("check 能跑完", "ok" in (r["data"] or {}), r["data"])

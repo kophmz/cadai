@@ -37,6 +37,13 @@ namespace CadAi.Acad
             public DateTime At;
             public List<Snapshot> Before = new List<Snapshot>();
             public List<string> Created = new List<string>();
+
+            /// <summary>set_layer_state 改的是图层记录本身，不是实体，所以单独存状态快照。</summary>
+            public List<LayerSnap> LayersBefore = new List<LayerSnap>();
+
+            /// <summary>set_style_font 改的是文字样式记录的字体名。</summary>
+            public List<StyleSnap> StylesBefore = new List<StyleSnap>();
+
             public bool Pushed;
 
             public void DisposeCopies()
@@ -47,6 +54,23 @@ namespace CadAi.Acad
                     s.Copy = null;
                 }
             }
+        }
+
+        /// <summary>图层状态快照。只存"会被 set_layer_state 改"的三个开关。</summary>
+        internal sealed class LayerSnap
+        {
+            public string Name;
+            public bool IsOff;
+            public bool IsFrozen;
+            public bool IsLocked;
+        }
+
+        /// <summary>文字样式字体快照。</summary>
+        internal sealed class StyleSnap
+        {
+            public string Name;
+            public string Font;
+            public string BigFont;
         }
 
         /// <summary>账簿挂在这个对象上，随 Document 一起活、一起死。</summary>
@@ -103,6 +127,8 @@ namespace CadAi.Acad
                 case "replace_text":
                 case "annotate_coordinate":
                 case "apply_ops":
+                case "set_layer_state":
+                case "set_style_font":
                     return true;
                 default:
                     return false;
@@ -124,6 +150,18 @@ namespace CadAi.Acad
             {
                 var op = args["op"];
                 if (op != null) entry.Op = op.ToString();
+            }
+
+            // 这两个工具改的不是实体，走状态快照（成本是一次遍历，几十条记录）
+            if (tool == "set_layer_state")
+            {
+                CaptureLayers(doc, entry);
+                return entry;
+            }
+            if (tool == "set_style_font")
+            {
+                CaptureStyles(doc, entry);
+                return entry;
             }
 
             try
@@ -169,6 +207,61 @@ namespace CadAi.Acad
             return entry;
         }
 
+        /// <summary>
+        /// 全量快照图层状态（几十条记录，成本可忽略）。
+        /// 撤销时只恢复「与快照不同」的那些 —— 用户没碰过的图层不会被误改回去。
+        /// </summary>
+        private static void CaptureLayers(Document doc, Entry entry)
+        {
+            try
+            {
+                var db = doc.Database;
+                using (var tr = db.TransactionManager.StartTransaction())
+                {
+                    var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead, false);
+                    foreach (ObjectId id in lt)
+                    {
+                        var ltr = tr.GetObject(id, OpenMode.ForRead, false) as LayerTableRecord;
+                        if (ltr == null) continue;
+                        entry.LayersBefore.Add(new LayerSnap
+                        {
+                            Name = ltr.Name,
+                            IsOff = ltr.IsOff,
+                            IsFrozen = ltr.IsFrozen,
+                            IsLocked = ltr.IsLocked
+                        });
+                    }
+                    tr.Commit();
+                }
+            }
+            catch (Exception ex) { LastError = "capture layers: " + ex.Message; }
+        }
+
+        private static void CaptureStyles(Document doc, Entry entry)
+        {
+            try
+            {
+                var db = doc.Database;
+                using (var tr = db.TransactionManager.StartTransaction())
+                {
+                    var st = (TextStyleTable)tr.GetObject(db.TextStyleTableId, OpenMode.ForRead, false);
+                    foreach (ObjectId id in st)
+                    {
+                        var rec = tr.GetObject(id, OpenMode.ForRead, false) as TextStyleTableRecord;
+                        if (rec == null) continue;
+                        entry.StylesBefore.Add(new StyleSnap
+                        {
+                            Name = rec.Name,
+                            Font = rec.FileName ?? "",
+                            BigFont = rec.BigFontFileName ?? ""
+                        });
+                    }
+                    tr.Commit();
+                }
+            }
+            catch (Exception ex) { LastError = "capture styles: " + ex.Message; }
+        }
+
         /// <summary>把结果里新建的 handle 记进账簿。事务已提交后调用。</summary>
         public static void Push(Document doc, Entry entry, JObject result)
         {
@@ -182,7 +275,8 @@ namespace CadAi.Acad
 
                 if (!effect) { entry.DisposeCopies(); return; }
 
-                if (entry.Before.Count == 0 && entry.Created.Count == 0)
+                if (entry.Before.Count == 0 && entry.Created.Count == 0
+                    && entry.LayersBefore.Count == 0 && entry.StylesBefore.Count == 0)
                 {
                     entry.DisposeCopies();
                     return;
@@ -247,6 +341,13 @@ namespace CadAi.Acad
             if (NumOf(r, "matched_entities") == 0 && NumOf(r, "changed_texts") == 0
                 && r["matched_entities"] != null)
                 return false;
+
+            // 图层状态工具：turned_on / thawed / unlocked 三个计数全 0 = 一个开关都没动
+            if (r["turned_on"] != null || r["thawed"] != null || r["unlocked"] != null)
+            {
+                if (NumOf(r, "turned_on") + NumOf(r, "thawed") + NumOf(r, "unlocked") == 0)
+                    return false;
+            }
 
             // 全部失败：created / succeeded / deleted 都是 0 且没有新 handle
             int effect = NumOf(r, "created") + NumOf(r, "succeeded") + NumOf(r, "deleted") + NumOf(r, "applied");
@@ -439,6 +540,13 @@ namespace CadAi.Acad
                             }
                         }
 
+                        // 图层状态 / 字体：只恢复「与快照不同」的那些，
+                        // 用户没碰过的图层与样式不会被误改回去。
+                        if (e.LayersBefore.Count > 0)
+                            RestoreLayers(tr, db, e, ref eRestored, ref eSkipped);
+                        if (e.StylesBefore.Count > 0)
+                            RestoreStyles(tr, db, e, ref eRestored, ref eSkipped);
+
                         erased += eErased;
                         restored += eRestored;
                         skipped += eSkipped;
@@ -528,6 +636,67 @@ namespace CadAi.Acad
             }
             catch { }
             return db.CurrentSpaceId;
+        }
+
+        /// <summary>图层状态回放：只恢复与快照不同的项。</summary>
+        private static void RestoreLayers(Transaction tr, Database db, Entry e, ref int restored, ref int skipped)
+        {
+            try
+            {
+                var lt = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead, false);
+                foreach (var s in e.LayersBefore)
+                {
+                    try
+                    {
+                        if (!lt.Has(s.Name)) { skipped++; continue; }
+
+                        var ltr = tr.GetObject(lt[s.Name], OpenMode.ForRead, false) as LayerTableRecord;
+                        if (ltr == null) { skipped++; continue; }
+
+                        bool same = ltr.IsOff == s.IsOff && ltr.IsFrozen == s.IsFrozen && ltr.IsLocked == s.IsLocked;
+                        if (same) continue;   // 没被改过，不动
+
+                        ltr.UpgradeOpen();
+                        if (ltr.IsOff != s.IsOff) ltr.IsOff = s.IsOff;
+                        if (ltr.IsFrozen != s.IsFrozen) ltr.IsFrozen = s.IsFrozen;
+                        if (ltr.IsLocked != s.IsLocked) ltr.IsLocked = s.IsLocked;
+                        restored++;
+                    }
+                    catch { skipped++; }
+                }
+            }
+            catch (Exception ex) { LastError = "restore layers: " + ex.Message; }
+        }
+
+        private static void RestoreStyles(Transaction tr, Database db, Entry e, ref int restored, ref int skipped)
+        {
+            try
+            {
+                var st = (TextStyleTable)tr.GetObject(db.TextStyleTableId, OpenMode.ForRead, false);
+                foreach (var s in e.StylesBefore)
+                {
+                    try
+                    {
+                        if (!st.Has(s.Name)) { skipped++; continue; }
+
+                        var rec = tr.GetObject(st[s.Name], OpenMode.ForRead, false) as TextStyleTableRecord;
+                        if (rec == null) { skipped++; continue; }
+
+                        bool same = string.Equals(rec.FileName ?? "", s.Font ?? "", StringComparison.OrdinalIgnoreCase)
+                                 && string.Equals(rec.BigFontFileName ?? "", s.BigFont ?? "", StringComparison.OrdinalIgnoreCase);
+                        if (same) continue;
+
+                        rec.UpgradeOpen();
+                        if (!string.Equals(rec.FileName ?? "", s.Font ?? "", StringComparison.OrdinalIgnoreCase))
+                            rec.FileName = s.Font;
+                        if (!string.Equals(rec.BigFontFileName ?? "", s.BigFont ?? "", StringComparison.OrdinalIgnoreCase))
+                            rec.BigFontFileName = s.BigFont;
+                        restored++;
+                    }
+                    catch { skipped++; }
+                }
+            }
+            catch (Exception ex) { LastError = "restore styles: " + ex.Message; }
         }
 
         private static JObject Err(string code, string message, string suggestion, JObject detail)
