@@ -1109,6 +1109,105 @@
             "minimum": 1,
             "maximum": 200,
             "description": "每条 finding 最多回多少个 handle，默认 20"
+          },
+        "requirements": {
+            "type": "array",
+            "maxItems": 50,
+            "description": "按需求验收（可选）。每条 {kind, target, ...}，verdict 必须是 pass 才算过；unknown/unsupported/ambiguous/not_applicable 一律不算通过。不传时 ok 语义与以前完全一致。",
+            "items": {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "回显用，便于对齐结果"
+                },
+                "desc": {
+                  "type": "string",
+                  "description": "人读的说明，如「每基杆塔都要有塔号」"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "text_exists",
+                    "text_value",
+                    "count",
+                    "property",
+                    "measure",
+                    "contain"
+                  ],
+                  "description": "text_exists=文字条数; text_value=文字取值; count=实体数量; property=图元属性; measure=几何量; contain=是否在矩形内"
+                },
+                "target": {
+                  "type": "string",
+                  "description": "选哪些实体，分号分隔多个条件(全部满足才命中)：layer:DL-* / type:TEXT / block:图框 / handles:A1,B2。省略=全部"
+                },
+                "pattern": {
+                  "type": "string",
+                  "description": "正则，text_* 用。如 ^[NT]\\d+$"
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "text_value 的允许取值集合"
+                },
+                "min": {
+                  "type": "number",
+                  "description": "数量/取值/几何量的下限"
+                },
+                "max": {
+                  "type": "number",
+                  "description": "上限"
+                },
+                "attr": {
+                  "type": "string",
+                  "enum": [
+                    "layer",
+                    "color",
+                    "linetype",
+                    "height",
+                    "rotation"
+                  ],
+                  "description": "property 检查哪个属性"
+                },
+                "op": {
+                  "type": "string",
+                  "enum": [
+                    "eq",
+                    "ne",
+                    "gt",
+                    "ge",
+                    "lt",
+                    "le"
+                  ],
+                  "description": "property 的比较方式，默认 eq"
+                },
+                "value": {
+                  "description": "property 的目标值"
+                },
+                "what": {
+                  "type": "string",
+                  "enum": [
+                    "length",
+                    "radius",
+                    "area"
+                  ],
+                  "description": "measure 量什么，默认 length"
+                },
+                "in_extents": {
+                  "type": "object",
+                  "description": "contain 的矩形：{\"min\":[x,y],\"max\":[x,y]}"
+                },
+                "tolerance": {
+                  "type": "number",
+                  "description": "contain 的容差，默认 1e-6"
+                }
+              }
+            }
           }
         },
         "required": []

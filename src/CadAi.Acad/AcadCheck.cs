@@ -35,6 +35,10 @@ namespace CadAi.Acad
             var findings = new JArray();
             int errors = 0, warnings = 0, infos = 0;
 
+            // 请求了但没查成的规则：给 coverage.not_checked 用。
+            // 「没请求」和「请求了没查成」是两回事，不能混成一句"没检查"。
+            var skippedRules = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
             void Add(string code, string severity, string message, string suggestion, JObject detail)
             {
                 var o = new JObject
@@ -293,7 +297,11 @@ namespace CadAi.Acad
             if (Want("fonts"))
             {
                 List<StyleFont> styles = null;
-                try { styles = AcadFonts.Scan(tr, db); } catch { }
+                try { styles = AcadFonts.Scan(tr, db); }
+                catch (Exception ex) { skippedRules["fonts"] = "字体扫描抛异常：" + ex.Message; }
+
+                if (styles == null && !skippedRules.ContainsKey("fonts"))
+                    skippedRules["fonts"] = "字体扫描没有返回结果";
 
                 if (styles != null)
                 {
@@ -330,16 +338,73 @@ namespace CadAi.Acad
                             "外部系统无法判断长度含义；用 set_units {units:\"mm\"} 补齐后 save_drawing。",
                             null);
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    skippedRules["units"] = "读 INSUNITS 失败：" + ex.Message;
+                }
             }
 
             var checkedRules = new JArray();
+            var checkedSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var r in new[] { "empty_text", "zero_length", "layers", "blocks", "xrefs", "proxy", "fonts", "units" })
-                if (Want(r)) checkedRules.Add(r);
+                if (Want(r)) { checkedRules.Add(r); checkedSet.Add(r); }
 
-            return new JObject
+            // ---------------- requirements ----------------
+            // 传了才算"按需求验收"；不传时 ok 的语义和以前完全一样，只多一个 coverage。
+            var reqArr = a["requirements"] as JArray;
+            JArray reqResults = null;
+
+            if (reqArr != null && reqArr.Count > 0)
             {
-                ["ok"] = errors == 0,
+                if (reqArr.Count > 50)
+                    return ErrObj("TOO_MANY_REQUIREMENTS",
+                        "requirements 最多 50 条，这次给了 " + reqArr.Count + " 条。",
+                        "拆成多次调用；一次塞太多，失败原因也会挤成一团看不清。");
+
+                reqResults = EvalRequirements(tr, db, ms, reqArr, maxHandles);
+            }
+
+            bool reqAllPass = true;
+            var reqSummary = new JObject();
+            if (reqResults != null)
+            {
+                int pass = 0;
+                foreach (var r in reqResults)
+                    if ((r["verdict"] ?? "").ToString() == "pass") pass++;
+
+                reqAllPass = pass == reqResults.Count;
+                reqSummary["total"] = reqResults.Count;
+                reqSummary["pass"] = pass;
+                reqSummary["not_pass"] = reqResults.Count - pass;
+            }
+
+            // ---------------- coverage ----------------
+            // 说清"查了什么、没查什么"。没查的两类原因分开：没请求，或请求了但没查成。
+            var notChecked = new JArray();
+            foreach (var r in new[] { "empty_text", "zero_length", "layers", "blocks", "xrefs", "proxy", "fonts", "units" })
+            {
+                if (checkedSet.Contains(r) && !skippedRules.ContainsKey(r)) continue;
+
+                var o = new JObject { ["rule"] = r };
+                o["reason"] = skippedRules.ContainsKey(r)
+                    ? skippedRules[r]
+                    : "checks 参数里没包含这一项";
+                notChecked.Add(o);
+            }
+
+            var coverage = new JObject
+            {
+                ["fixed_checks"] = new JObject
+                {
+                    ["checked"] = checkedRules,
+                    ["not_checked"] = notChecked
+                }
+            };
+            if (reqResults != null) coverage["requirements"] = reqSummary;
+
+            var result = new JObject
+            {
+                ["ok"] = errors == 0 && reqAllPass,
                 ["modelspace_total"] = total,
                 ["layers_total"] = layerTotal,
                 ["summary"] = new JObject
@@ -351,8 +416,21 @@ namespace CadAi.Acad
                 },
                 ["findings"] = findings,
                 ["checked"] = checkedRules,
+                ["coverage"] = coverage,
                 ["note"] = "只检查模型空间；改完再跑一次本检查，ok=true 才算收工。"
             };
+
+            if (reqResults != null)
+            {
+                result["requirements"] = reqResults;
+                result["note"] = reqAllPass
+                    ? "所有 requirements 都通过，固定自检也没 error 级问题。"
+                    : "固定自检 " + (errors == 0 ? "无 error" : errors + " 个 error")
+                      + "；requirements " + reqSummary["pass"] + "/" + reqResults.Count + " 通过。"
+                      + " **verdict 不是 pass 的项一律不算通过**——unknown 表示没测到，不等于合格，也不等于不合格。";
+            }
+
+            return result;
         }
 
         /// <summary>MTEXT 里可能全是格式码（{\fSimSun|b0;}），去掉后再判空。</summary>
