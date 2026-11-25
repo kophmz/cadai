@@ -156,6 +156,7 @@ def main() -> int:
             ("readfile", True, [PY, "tools/test_readfile.py"] + common),
             ("batch", True, [PY, "tools/test_batch_atomic.py"] + common),
             ("check", True, [PY, "tools/test_check_requirements.py"] + common),
+            ("mirror", True, [PY, "tools/test_mirror_offset.py"] + common),
             ("doctools", True, [PY, "tools/test_doctools.py"] + common),
         ]
 

@@ -71,9 +71,34 @@ namespace CadAi.Acad
                             throw new Exception("linetype_scale 必须大于 0");
                         break;
                     }
+                    case "mirror":
+                    {
+                        // 两种给法：mirror_line 直接给轴线；或 axis + base_point 走正交轴
+                        var ml = a["mirror_line"] as JArray;
+                        if (ml != null)
+                        {
+                            if (ml.Count < 2) throw new Exception("mirror_line 需要两个点 [p1, p2]");
+                            var p1 = Pt(ml[0]);
+                            var p2 = Pt(ml[1]);
+                            if (p1.DistanceTo(p2) < 1e-9) throw new Exception("mirror_line 两个点重合，定不出轴线");
+                        }
+                        else
+                        {
+                            PointArg(a, "base_point");
+                            var ax = (a["axis"] ?? "y").ToString().Trim().ToLowerInvariant();
+                            if (ax != "x" && ax != "y") throw new Exception("axis 只能是 x 或 y（不过 base_point 的水平/竖直轴）");
+                        }
+                        break;
+                    }
+                    case "offset":
+                    {
+                        if (a["distance"] == null) throw new Exception("offset 需要 distance（图纸单位，正负决定往哪一侧）");
+                        if (Math.Abs(a["distance"].Value<double>()) < 1e-9) throw new Exception("distance 不能为 0");
+                        break;
+                    }
                     default:
                         throw new Exception("不支持的 op：" + op
-                            + "（可用：move / copy / rotate / scale / set_layer / set_color / set_linetype）");
+                            + "（可用：move / copy / rotate / scale / mirror / offset / set_layer / set_color / set_linetype）");
                 }
             }
             catch (Exception ex) { paramError = ex.Message; }
@@ -102,7 +127,9 @@ namespace CadAi.Acad
             // 半改的状态比不改更难收拾，而 apply_ops 已经是这么做的，语义要一致。
             var newHandles = new JArray();
             BlockTableRecord cs = null;
-            if (op == "copy") cs = (BlockTableRecord)tr.GetObject(db.CurrentSpaceId, OpenMode.ForWrite);
+            bool mirrorCopy = op == "mirror" && a["copy"] != null && a["copy"].Value<bool>();
+            if (op == "copy" || op == "offset" || mirrorCopy)
+                cs = (BlockTableRecord)tr.GetObject(db.CurrentSpaceId, OpenMode.ForWrite);
 
             for (int i = 0; i < handleList.Count; i++)
             {
@@ -186,6 +213,67 @@ namespace CadAi.Acad
                                 if (sc <= 0) throw new Exception("linetype_scale 必须大于 0");
                                 ent.LinetypeScale = sc;
                             }
+                            break;
+                        }
+                        case "mirror":
+                        {
+                            Matrix3d m;
+                            var ml = a["mirror_line"] as JArray;
+                            if (ml != null)
+                            {
+                                m = Matrix3d.Mirroring(new Line3d(Pt(ml[0]), Pt(ml[1])));
+                            }
+                            else
+                            {
+                                var c0 = PointArg(a, "base_point");
+                                var ax = (a["axis"] ?? "y").ToString().Trim().ToLowerInvariant();
+                                // axis=x 绕水平轴镜像；axis=y 绕竖直线镜像
+                                var dir = ax == "x" ? Vector3d.XAxis : Vector3d.YAxis;
+                                m = Matrix3d.Mirroring(new Line3d(c0, c0 + dir));
+                            }
+
+                            if (mirrorCopy)
+                            {
+                                var clone = ent.Clone() as Entity;
+                                if (clone == null) throw new Exception("克隆失败");
+                                clone.TransformBy(m);
+                                cs.AppendEntity(clone);
+                                tr.AddNewlyCreatedDBObject(clone, true);
+                                newHandles.Add(clone.Handle.ToString());
+                            }
+                            else
+                            {
+                                // 走 Matrix3d.Mirroring，不用负 scale —— 负 scale 被 :81 的校验拦死，
+                                // 而且那样做文字会真的翻转成镜像字。
+                                ent.TransformBy(m);
+                            }
+                            break;
+                        }
+                        case "offset":
+                        {
+                            var curve = ent as Curve;
+                            if (curve == null)
+                                throw new Exception("不是曲线（LINE/ARC/CIRCLE/POLYLINE/SPLINE/ELLIPSE 才能偏移）");
+
+                            double dist = a["distance"].Value<double>();
+                            DBObjectCollection outs;
+                            try { outs = curve.GetOffsetCurves(dist); }
+                            catch (Exception ex) { throw new Exception("偏移失败：" + ex.Message); }
+
+                            if (outs == null || outs.Count == 0)
+                                throw new Exception("这个距离偏移不出结果（试小一点，或换正负改方向）");
+
+                            int made = 0;
+                            foreach (DBObject o in outs)
+                            {
+                                var oe = o as Entity;
+                                if (oe == null) { try { o.Dispose(); } catch { } continue; }
+                                cs.AppendEntity(oe);
+                                tr.AddNewlyCreatedDBObject(oe, true);
+                                newHandles.Add(oe.Handle.ToString());
+                                made++;
+                            }
+                            if (made == 0) throw new Exception("偏移没有产生有效曲线");
                             break;
                         }
                         default:
@@ -730,6 +818,17 @@ namespace CadAi.Acad
         {
             var arr = a[key] as JArray;
             if (arr == null || arr.Count < 2) throw new Exception("缺少坐标参数 " + key);
+            double x = arr[0].Value<double>();
+            double y = arr[1].Value<double>();
+            double z = arr.Count > 2 ? arr[2].Value<double>() : 0;
+            return new Point3d(x, y, z);
+        }
+
+        /// <summary>把裸的 [x, y] / [x, y, z] 解析成点（mirror_line 这类数组参数用）。</summary>
+        private static Point3d Pt(JToken t)
+        {
+            var arr = t as JArray;
+            if (arr == null || arr.Count < 2) throw new Exception("点格式应为 [x, y]");
             double x = arr[0].Value<double>();
             double y = arr[1].Value<double>();
             double z = arr.Count > 2 ? arr[2].Value<double>() : 0;

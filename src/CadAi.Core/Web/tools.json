@@ -408,7 +408,7 @@
     "type": "function",
     "function": {
       "name": "transform_entities",
-      "description": "对一批实体执行几何变换或属性修改（移动/复制/旋转/缩放/改图层/改颜色/改线型）。一个 handles 数组 + 一个 op 为一次调用，同批实体应用同一操作。handle 必须来自查询结果。copy 会把新实体的 handle 放在 new_handles 里返回。",
+      "description": "对一批实体执行几何变换或属性修改（移动/复制/旋转/缩放/镜像/偏移/改图层/改颜色/改线型）。一个 handles 数组 + 一个 op 为一次调用，同批实体应用同一操作。handle 必须来自查询结果。copy 会把新实体的 handle 放在 new_handles 里返回。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -428,7 +428,9 @@
               "scale",
               "set_layer",
               "set_color",
-              "set_linetype"
+              "set_linetype",
+              "mirror",
+              "offset"
             ],
             "description": "操作类型"
           },
@@ -471,6 +473,28 @@
           "linetype_scale": {
             "type": "number",
             "description": "set_linetype：线型比例（替代图元的 LTSCALE 单值），必须大于 0。图案太密看不出虚线时用它放大，1:100 出图常用 50~100"
+          },
+          "mirror_line": {
+            "type": "array",
+            "description": "mirror：镜像轴，给两个点 [[x,y],[x,y]]。与 axis 二选一",
+            "items": {
+              "type": "array",
+              "items": { "type": "number" },
+              "minItems": 2
+            }
+          },
+          "axis": {
+            "type": "string",
+            "enum": ["x", "y"],
+            "description": "mirror：绕 base_point 的水平(x)或竖直(y)轴镜像。给了 mirror_line 就不看它"
+          },
+          "copy": {
+            "type": "boolean",
+            "description": "mirror：true = 镜像复制（保留原对象）；默认 false = 原地镜像"
+          },
+          "distance": {
+            "type": "number",
+            "description": "offset：偏移距离（图纸单位，不换算）。正负决定往哪一侧，出不来结果就换符号。原对象保留，新曲线放在 new_handles"
           }
         },
         "required": [
