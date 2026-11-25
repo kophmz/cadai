@@ -34,12 +34,35 @@ namespace CadAi.Acad
             {
                 using (var zip = ZipFile.OpenRead(path))
                 {
+                    // 解压前先量：30MB 只管压缩包本身。见 ZipGuard 的注释。
+                    long fileBytes = 0;
+                    try { fileBytes = new FileInfo(path).Length; } catch { }
+                    long zTotal, zBiggest; string zName;
+                    var guard = ZipGuard.Check(zip, fileBytes, out zTotal, out zBiggest, out zName);
+                    if (guard != null)
+                        return ErrObj("ARCHIVE_TOO_LARGE",
+                            "拒绝解压这个文档：" + guard,
+                            "确认文件来源；正常 docx 解压后通常只有几 MB，压缩比不会超过 20:1。",
+                            new JObject
+                            {
+                                ["compressed_bytes"] = fileBytes,
+                                ["declared_total_bytes"] = zTotal,
+                                ["largest_entry_bytes"] = zBiggest,
+                                ["largest_entry_name"] = zName,
+                                ["limits"] = new JObject
+                                {
+                                    ["max_entry_mb"] = ZipGuard.Mb(ZipGuard.MaxEntryBytes),
+                                    ["max_total_mb"] = ZipGuard.Mb(ZipGuard.MaxTotalBytes),
+                                    ["max_ratio"] = ZipGuard.MaxRatio
+                                }
+                            });
+
                     var entry = zip.GetEntry("word/document.xml");
                     if (entry == null)
                         return ErrObj("不是有效的 docx（缺少 word/document.xml）。老式 .doc 请另存为 .docx。");
 
                     XDocument doc;
-                    using (var s = entry.Open()) doc = XDocument.Load(s);
+                    using (var s = ZipGuard.Capped(entry)) doc = XDocument.Load(s);
 
                     var body = doc.Root.Element(WNs + "body");
                     if (body == null) return ErrObj("docx 正文为空");

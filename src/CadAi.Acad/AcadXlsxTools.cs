@@ -41,6 +41,30 @@ namespace CadAi.Acad
             {
                 using (var zip = ZipFile.OpenRead(path))
                 {
+                    // 解压前先量：30MB 只管压缩包本身，一个 149KB 的包能声明解压出 30MB。
+                    // 不解压就按声明的解压大小判比率，避免 XDocument.Load 把内存打爆。
+                    long fileBytes = 0;
+                    try { fileBytes = new FileInfo(path).Length; } catch { }
+                    long zTotal, zBiggest; string zName;
+                    var guard = ZipGuard.Check(zip, fileBytes, out zTotal, out zBiggest, out zName);
+                    if (guard != null)
+                        return ErrObj("ARCHIVE_TOO_LARGE",
+                            "拒绝解压这个表格：" + guard,
+                            "确认文件来源；正常 xlsx 解压后通常只有几 MB，压缩比不会超过 20:1。",
+                            new JObject
+                            {
+                                ["compressed_bytes"] = fileBytes,
+                                ["declared_total_bytes"] = zTotal,
+                                ["largest_entry_bytes"] = zBiggest,
+                                ["largest_entry_name"] = zName,
+                                ["limits"] = new JObject
+                                {
+                                    ["max_entry_mb"] = ZipGuard.Mb(ZipGuard.MaxEntryBytes),
+                                    ["max_total_mb"] = ZipGuard.Mb(ZipGuard.MaxTotalBytes),
+                                    ["max_ratio"] = ZipGuard.MaxRatio
+                                }
+                            });
+
                     var shared = ReadSharedStrings(zip);
                     var sheets = ReadSheetList(zip);
                     if (sheets.Count == 0) return ErrObj("这个 Excel 里没有找到工作表");
@@ -131,14 +155,14 @@ namespace CadAi.Acad
             if (wb == null) return result;
 
             XDocument wbDoc;
-            using (var s = wb.Open()) wbDoc = XDocument.Load(s);
+            using (var s = ZipGuard.Capped(wb)) wbDoc = XDocument.Load(s);
 
             var rels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var relEntry = zip.GetEntry("xl/_rels/workbook.xml.rels");
             if (relEntry != null)
             {
                 XDocument relDoc;
-                using (var s = relEntry.Open()) relDoc = XDocument.Load(s);
+                using (var s = ZipGuard.Capped(relEntry)) relDoc = XDocument.Load(s);
 
                 foreach (var rel in relDoc.Root.Elements(PkgRelNs + "Relationship"))
                 {
@@ -177,7 +201,7 @@ namespace CadAi.Acad
             if (entry == null) return list;
 
             XDocument doc;
-            using (var s = entry.Open()) doc = XDocument.Load(s);
+            using (var s = ZipGuard.Capped(entry)) doc = XDocument.Load(s);
 
             foreach (var si in doc.Root.Elements(MainNs + "si"))
             {
@@ -198,7 +222,7 @@ namespace CadAi.Acad
             if (entry == null) return "(空表)";
 
             XDocument doc;
-            using (var s = entry.Open()) doc = XDocument.Load(s);
+            using (var s = ZipGuard.Capped(entry)) doc = XDocument.Load(s);
 
             var sheetData = doc.Root.Element(MainNs + "sheetData");
             if (sheetData == null) return "(空表)";
