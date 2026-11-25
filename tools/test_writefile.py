@@ -43,6 +43,15 @@ def code_of(r: dict) -> str:
     return str((r.get("data") or {}).get("code", ""))
 
 
+def drawing_dir(cad) -> str:
+    info = cad.call("get_drawing_info", {})
+    cur = str((info.get("data") or {}).get("file") or "")
+    # "(未保存)" 这种占位不能当路径用，否则 dirname 会算出进程的 cwd
+    if not cur or cur.startswith("("):
+        return ""
+    return os.path.dirname(os.path.abspath(cur))
+
+
 def main() -> int:
     _init_stdio()
     ap = argparse.ArgumentParser()
@@ -56,6 +65,16 @@ def main() -> int:
 
     print(f"[实例] port={cad.port}  tool通道={cad.has_tool_channel()}")
     print(f"[目录] {workdir}")
+
+    # 前置：写用例必须落在「图纸目录」下，否则 CadAI 会弹目录授权框。
+    # 那个框是模态的、在用户主桌面上，自动化点不到（独立桌面与主桌面隔离）——
+    # 测试不该让人去点确认框，所以这里直接拒跑，而不是弹出去卡住。
+    cur = drawing_dir(cad)
+    if cur.lower() != workdir.lower():
+        print(f"[前置失败] 当前图纸目录是 {cur or '(无图)'}，不是 {workdir}")
+        print("           先在该目录建图：cadai.py tool new_drawing / open_drawing / save_drawing")
+        print("           目录一旦成为图纸目录，EnsureAllowed 默认放行，就不弹框了。")
+        return 2
 
     def attempt(name: str, content: str = "x"):
         return cad.call("write_file", {

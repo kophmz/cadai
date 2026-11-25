@@ -104,6 +104,17 @@ def main() -> int:
     workdir = os.path.abspath(args.dir)
     os.makedirs(workdir, exist_ok=True)
 
+    # 前置：读也会走 EnsureAllowed，未授权目录会弹模态框，自动化点不到。
+    info = cad.call("get_drawing_info", {})
+    cur = str((info.get("data") or {}).get("file") or "")
+    if cur.startswith("("):     # "(未保存)" 不是路径
+        cur = ""
+    cur_dir = os.path.dirname(os.path.abspath(cur)) if cur else ""
+    if cur_dir.lower() != workdir.lower():
+        print(f"[前置失败] 当前图纸目录是 {cur_dir or '(无图)'}，不是 {workdir}")
+        print("           先在该目录建图（用 open 打开，不要用 save_drawing —— 它不改文档名）。")
+        return 2
+
     bomb = os.path.join(workdir, "bomb.xlsx")
     small = os.path.join(workdir, "ok.xlsx")
     docx = os.path.join(workdir, "ok.docx")

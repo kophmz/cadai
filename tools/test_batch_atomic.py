@@ -19,6 +19,7 @@ import argparse
 import json
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cadai import _init_stdio  # noqa: E402
@@ -58,9 +59,8 @@ def main() -> int:
     workdir = os.path.abspath(args.dir)
     os.makedirs(workdir, exist_ok=True)
 
-    dwg = os.path.join(workdir, "t21.dwg")
-    if os.path.exists(dwg):
-        os.remove(dwg)
+    # 带时间戳：沙箱的 safe-delete 会拦 os.remove，删不掉上一次留下的图
+    dwg = os.path.join(workdir, "t21_%d.dwg" % int(time.time()))
 
     print(f"[实例] port={cad.port}  tool通道={cad.has_tool_channel()}")
     print(f"[路径] {dwg}")
