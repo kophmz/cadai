@@ -19,7 +19,7 @@
 
 | 区 | 编号 | 项数 | 前置决策 |
 |---|---|---|---|
-| P0 立即做 | T1a, T1b（T0 ✅ 已闭合） | 2 | 无 |
+| P0 立即做 | ✅ 全部闭合（T0 / T1a / T1b） | 0 | — |
 | P1 主体 | T3, T4 | 2 | D1（可从记忆定） |
 | P2 护栏 | T5, T6, T7, T19 | 4 | 无 |
 | P3 未闭合 | T8 ~ T18 | 11 | 按需 |
@@ -53,7 +53,10 @@ commit `6753042`（2026-11-25），5 文件 / +577 −17；`git status` 干净�
 - 验收：`git log --oneline -1` 有该项；`git status --porcelain` 为空
 - 注意：`AcadToolHost.cs.bak` 不进仓库（`*.bak` 已在 `.gitignore:13` 覆盖，已 `check-ignore` 确认）
 
-### T1a `write_file` 拒绝可执行文本扩展名
+### T1a `write_file` 拒绝可执行文本扩展名 ✅ 已闭合
+
+commit `4428d61`（2026-11-25）。真机 18 条断言全过，`test_doctools` 25 项全过，
+`routing_bench WF1/WF2` 100%（p=1.000，schema 只涨 0.2%）。
 
 **真实威胁面（已核对代码，非推测）**
 
@@ -87,25 +90,35 @@ commit `6753042`（2026-11-25），5 文件 / +577 −17；`git status` 干净�
 - 判据只做两类：① 文件名在 `acad*.lsp|acaddoc.lsp|acad.lsp|acad.mnl|acad.pgp|acad.fmp`；② 扩展名在 `.lsp .scr .pgp .fmp .fas .vlx .arx .dbx .dll`
 - **不要**自己拼 `ACADPREFIX` 判「是否在支持路径内」（记忆里踩过 `(arx)` 与支持路径的坑）。黑名单对所有目录一视同仁，比「分目录放宽」简单且不漏
 
-**验收**（`test_doctools.py` 加 7 条）
+**验收**（实际落在新脚本 `tools/test_writefile.py`，18 条断言）
 
-1. 拒 `acaddoc.lsp`
-2. 拒 `acad.pgp`
-3. 拒 `绘图.lsp`
-4. 拒 `批量.scr`
-5. 拒 **图纸目录下的** `acaddoc.lsp` ← 核心，防「目录已放行就跳过黑名单」
-6. 拒 `x.dll`
-7. 放行 `说明.txt`
-8. 现有 25 项全绿
+没有塞进 `test_doctools.py`：那个脚本是「图纸级工具」测试，第 6 步会关图，而且 write_file
+不需要图。独立脚本只连实例、不依赖当前图纸。
 
-### T1b 弹框文案读写不分
+1. 拒 `acaddoc.lsp` / `acad.pgp` / `acad.fmp` / `acad.mnl`（4 条，且确认未落盘）
+2. 拒 `acad2018.lsp`（`acad*.lsp` 通配）
+3. 拒 `绘图.lsp` / `批量.scr` / `x.dll`
+4. 绕不过：尾点 `acaddoc.lsp.`、尾空格、大写 `ACADDOC.LSP`、附加数据流 `acaddoc.lsp:any`
+5. 放行 `说明.txt` 且内容正确
+6. **不带 confirm 的预览阶段就拒**（不让模型白跑一趟）
+7. 目录里无残留脚本
+8. `test_doctools` 25 项全绿
 
-`AcadFileTools.cs:352` 的 `MessageBox` 硬写「AI 请求**读取**这个目录」，而写操作也走
-`EnsureAllowed`（`:205`）。
+★ 反例要记：`note.txt:evil.lsp` **应当放行** —— NTFS 附加数据流只创建「冒号前那个文件」，
+实测只生成 0 字节的 `note.txt`、不会产生 `evil.lsp`。第一版测试把它写成「应拒」，
+是测试判据错了，不是代码错。
+
+### T1b 弹框文案读写不分 ✅ 已闭合
+
+（同 commit `4428d61`）
+
+`AcadFileTools.cs` 的 `MessageBox` 原来硬写「AI 请求**读取**这个目录」，而写操作也走
+`EnsureAllowed`。
 
 - 动作：`EnsureAllowed` 加 `bool forWrite` 参数，两套文案；写操作显示**真实文件名**（不只目录）
 - 实现约束：`MessageBox.Show` 是 WinForms 系统弹框，**不支持红色文字**。上一版写的「红色警告」做不到，别为此自绘窗体 —— 用 `MessageBoxIcon.Warning` + 文案前缀「⚠ 即将写入文件」即可
-- 验收：读触发/写触发各一次，抓两种文案不同；写操作用 `x.txt` 预览 → 提示里出现该文件名
+- 验证：`grep EnsureAllowed` 三处调用已确认（ReadFile 默认 / WriteFile `true` / ListFiles 默认）；编译 + 两轮回归通过
+- **未自动验证**：弹框文案本身需要人在场点掉确认框，自动化会卡住 CAD 主线程。下次遇到「未授权目录」时目视一次即可
 
 ---
 
