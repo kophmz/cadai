@@ -157,6 +157,9 @@ def main() -> int:
             ("batch", True, [PY, "tools/test_batch_atomic.py"] + common),
             ("check", True, [PY, "tools/test_check_requirements.py"] + common),
             ("mirror", True, [PY, "tools/test_mirror_offset.py"] + common),
+            # 边界审计：拿畸形输入撞（重复 handle、类型写错、缺约束）。
+            # 正常路径的用例再多也覆盖不到这类 —— 11-25 就是靠它测出三个静默错误。
+            ("audit", True, [PY, "tools/test_edge_audit.py"] + common),
             ("doctools", True, [PY, "tools/test_doctools.py"] + common),
         ]
 

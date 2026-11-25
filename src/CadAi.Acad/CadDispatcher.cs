@@ -32,7 +32,7 @@ namespace CadAi.Acad
         private static readonly ConcurrentQueue<Item> Queue = new ConcurrentQueue<Item>();
         private static int _initialized;
 
-        private static int _inIdle;         // 0 = 不在 OnIdle 内
+        private static int _idleDepth;      // OnIdle 当前嵌套层数（0 = 不在里面，>1 = 重入）
         private static int _reentryCount;   // 观测：OnIdle 被重入的次数（正常应为 0）
 
         /// <summary>
@@ -75,7 +75,12 @@ namespace CadAi.Acad
             // 就会在嵌套层再进一次 OnIdle —— 那时队列任务会被提前执行，"超时"机制在某些
             // 阻塞形态下根本不触发。这里只计数，不改行为：在没有「重入真实发生过」的证据之前
             // 动调度逻辑，风险大于收益。看 ReentryCount 有值了再来改。
-            if (Interlocked.Exchange(ref _inIdle, 1) == 1) Interlocked.Increment(ref _reentryCount);
+            //
+            // 用深度计数而不是布尔标志：布尔标志下，内层退出时会把标志清 0，
+            // 而外层还在跑 —— 之后再进来的那层就被当成"首次"，重入被漏计。
+            // 这条观测正是"要不要改调度"的唯一依据，漏计等于依据无效。
+            if (Interlocked.Increment(ref _idleDepth) > 1)
+                Interlocked.Increment(ref _reentryCount);
 
             try
             {
@@ -102,7 +107,7 @@ namespace CadAi.Acad
             }
             finally
             {
-                Interlocked.Exchange(ref _inIdle, 0);
+                Interlocked.Decrement(ref _idleDepth);
             }
         }
 

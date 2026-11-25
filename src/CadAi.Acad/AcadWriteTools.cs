@@ -110,10 +110,12 @@ namespace CadAi.Acad
             // ---------- 第二层预检：目标 ----------
             // 这些检查彼此正交（一个 handle 的问题不影响另一个），所以一次报全，
             // 不要让调用方「改一个、提交一次、再报下一个」。
-            var handleList = new List<string>();
-            foreach (var t in handlesArr) handleList.Add(t.ToString());
+            // 去重：同一个 handle 传两次会让这个目标被移动/复制两次
+            // （测试实测过：move 一次本该 y=50，重复传变成了 y=100，返回还说 succeeded=2）。
+            int dupRemoved;
+            var handleList = BatchWrite.DedupeHandles(handlesArr.Select(t => t.ToString()), out dupRemoved);
 
-            var items = BatchWrite.PrecheckHandles(tr, db, handleList, null);
+            var items = BatchWrite.PrecheckHandles(tr, db, handleList);
 
             if (BatchWrite.AnyFailed(items))
             {
@@ -291,6 +293,12 @@ namespace CadAi.Acad
             var result = BatchWrite.Result(op, items, false, "已完成 " + items.Count + " 个对象的 " + op + "。");
             result["succeeded"] = items.Count;   // 向后兼容：外部脚本还在读这个字段
             result["failed"] = 0;
+            if (dupRemoved > 0)
+            {
+                result["duplicates_removed"] = dupRemoved;
+                result["note"] = (result["note"] ?? "").ToString()
+                    + "（句柄有 " + dupRemoved + " 个重复，已按一个处理，所以只做了 " + items.Count + " 次）";
+            }
             if (newHandles.Count > 0) result["new_handles"] = newHandles;
             return result;
         }
@@ -658,10 +666,10 @@ namespace CadAi.Acad
             var handlesArr = a["handles"] as JArray;
             if (handlesArr == null || handlesArr.Count == 0) return ErrObj("handles 不能为空");
 
-            var handleList = new List<string>();
-            foreach (var t in handlesArr) handleList.Add(t.ToString());
+            int dupRemoved;
+            var handleList = BatchWrite.DedupeHandles(handlesArr.Select(t => t.ToString()), out dupRemoved);
 
-            var items = BatchWrite.PrecheckHandles(tr, doc.Database, handleList, null);
+            var items = BatchWrite.PrecheckHandles(tr, doc.Database, handleList);
 
             if (BatchWrite.AnyFailed(items))
             {
@@ -694,6 +702,12 @@ namespace CadAi.Acad
             var res = BatchWrite.Result("delete", items, false, "已删除 " + items.Count + " 个对象。");
             res["deleted"] = items.Count;   // 向后兼容
             res["failed"] = 0;
+            if (dupRemoved > 0)
+            {
+                res["duplicates_removed"] = dupRemoved;
+                res["note"] = (res["note"] ?? "").ToString()
+                    + "（句柄有 " + dupRemoved + " 个重复，已按一个处理）";
+            }
             return res;
         }
 

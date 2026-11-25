@@ -48,12 +48,38 @@ namespace CadAi.Acad
         }
 
         /// <summary>
+        /// handle 列表去重（保序）。
+        ///
+        /// 不去重会**把同一个目标执行多次**：move 传 [A,A] 位移叠加成两倍、
+        /// copy 画两个副本、delete 第二次撞"已删除"、
+        /// replace_text 把 changed_texts 算成两倍。
+        /// 而返回体照样说 succeeded，属于静默错误 —— 用户只看数字看不出。
+        ///
+        /// 空串不去掉：交给预检报"handle 是空串"，比悄悄吞掉安全。
+        /// </summary>
+        internal static List<string> DedupeHandles(IEnumerable<string> raw, out int removed)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var list = new List<string>();
+            removed = 0;
+
+            if (raw != null)
+                foreach (var s in raw)
+                {
+                    var h = (s ?? "").Trim();
+                    if (!seen.Add(h)) { removed++; continue; }
+                    list.Add(h);
+                }
+
+            return list;
+        }
+
+        /// <summary>
         /// 第二层预检：一批 handle 能不能改。
         /// 只读打开、不改任何东西；一次把所有问题报全。
         /// 返回的列表与入参顺序一一对应。
         /// </summary>
-        internal static List<Item> PrecheckHandles(Transaction tr, Database db, IEnumerable<string> handles,
-                                                   List<string> problems)
+        internal static List<Item> PrecheckHandles(Transaction tr, Database db, IEnumerable<string> handles)
         {
             var items = new List<Item>();
             LayerTable lt = null;

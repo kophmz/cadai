@@ -131,9 +131,14 @@ namespace CadAi.Acad
             var handlesArr = a["handles"] as JArray;
             if (handlesArr != null && handlesArr.Count > 0)
             {
+                // 去重：同一 handle 传两次会把 changed_texts 算成两倍、samples 里出现重复项
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var token in handlesArr)
                 {
-                    var id = Dxf.HandleToId(db, token.ToString());
+                    var hs = token.ToString().Trim();
+                    if (!seen.Add(hs)) continue;
+
+                    var id = Dxf.HandleToId(db, hs);
                     if (id.IsNull) continue;
                     var ent = dryRun
                         ? tr.GetObject(id, OpenMode.ForRead, false) as Entity
@@ -280,7 +285,15 @@ namespace CadAi.Acad
         private static List<TextSlot> TextSlots(Entity ent, Transaction tr, bool forWrite)
         {
             var list = new List<TextSlot>();
-            var mode = forWrite ? OpenMode.ForWrite : OpenMode.ForRead;
+
+            // 要写就先确保可写。原来这里算了个 mode 变量却从没用过 ——
+            // 真正写入前的升级全靠调用点顺手补的循环，少一处就是
+            // dbobji.cpp eNotOpenForWrite（原生断言，托管 catch 抓不住，CAD 直接退）。
+            // 把责任收到这里，调用点漏了也不会崩。
+            if (forWrite && !ent.IsWriteEnabled)
+            {
+                try { ent.UpgradeOpen(); } catch { /* 升不了级会在 Set 时报，交给外层事务回滚 */ }
+            }
 
             var t = ent as DBText;
             if (t != null)
@@ -310,8 +323,12 @@ namespace CadAi.Acad
             {
                 foreach (ObjectId aid in br.AttributeCollection)
                 {
-                    var at = tr.GetObject(aid, mode, false) as AttributeReference;
+                    // 统一「先只读、再按需升级」：直接 GetObject(ForWrite) 对已被打开过的对象
+                    // 拿到的是只读副本，写它同样会走原生断言（和整批那次崩溃同一个根因）。
+                    var at = tr.GetObject(aid, OpenMode.ForRead, false) as AttributeReference;
                     if (at == null) continue;
+                    if (forWrite && !at.IsWriteEnabled) at.UpgradeOpen();
+
                     var captured = at;
                     list.Add(new TextSlot { Old = captured.TextString, Set = v => captured.TextString = v });
                 }

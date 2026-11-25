@@ -143,6 +143,21 @@ def main() -> int:
     d = r["data"]
     check("被拒", d.get("code") == "TOO_MANY_REQUIREMENTS", d)
 
+    print("\n8) requirements 全 pass 但固定自检有 error 时：ok=false，note 不能自相矛盾")
+    # 构造一个 error 级自检项：把图纸单位清成 Undefined（INSUNITS=0）
+    cad.call("set_units", {"units": "0"})
+    r = cad.call("check_drawing", {
+        "checks": ["units"],
+        "requirements": [{"kind": "count", "target": "type:CIRCLE", "min": 3}]})
+    d = r["data"]
+    note = str(d.get("note") or "")
+    check("requirements 该项 pass", verdicts(d) == ["pass"], d)
+    check("固定自检有 1 个 error", (d.get("summary") or {}).get("error") == 1, d.get("summary"))
+    check("ok=false（要求全过也救不了 error）", d.get("ok") is False, {"ok": d.get("ok")})
+    check("note 不再写「也没 error 级问题」", "也没 error 级问题" not in note, note)
+    check("note 说清还有几个 error", "1 个 error" in note, note)
+    cad.call("set_units", {"units": "mm"})   # 复原，别影响后续用例
+
     print(f"\n{'全部通过' if FAIL == 0 else str(FAIL) + ' 项失败'}")
     return 0 if FAIL == 0 else 4
 

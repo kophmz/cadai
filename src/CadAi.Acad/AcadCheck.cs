@@ -351,7 +351,18 @@ namespace CadAi.Acad
 
             // ---------------- requirements ----------------
             // 传了才算"按需求验收"；不传时 ok 的语义和以前完全一样，只多一个 coverage。
-            var reqArr = a["requirements"] as JArray;
+            //
+            // 类型必须显式校验：写成 `as JArray` 时，传对象/字符串会得到 null，
+            // 静默退化成"没传 requirements" —— 返回 ok=true，但一条都没验。
+            // 那是假通过，比报错危险得多（用户以为按需求验收过了）。
+            var reqToken = a["requirements"];
+            if (reqToken != null && reqToken.Type != JTokenType.Null && reqToken.Type != JTokenType.Array)
+                return ErrObj("INVALID_ARGS",
+                    "requirements 必须是数组（每条一个对象），这次给的是 " + reqToken.Type + "。",
+                    "按 schema 传 [{\"kind\":\"count\",\"target\":\"type:TEXT\",\"min\":1}]；"
+                    + "只写一个对象会被拒，因为分不清是一条还是多条的集合。");
+
+            var reqArr = reqToken as JArray;
             JArray reqResults = null;
 
             if (reqArr != null && reqArr.Count > 0)
@@ -423,9 +434,16 @@ namespace CadAi.Acad
             if (reqResults != null)
             {
                 result["requirements"] = reqResults;
-                result["note"] = reqAllPass
-                    ? "所有 requirements 都通过，固定自检也没 error 级问题。"
-                    : "固定自检 " + (errors == 0 ? "无 error" : errors + " 个 error")
+                // 这句话必须与 ok 一致：requirements 全过但固定自检有 error 时，
+                // ok 仍是 false。原文案在这种情况下照样写"也没 error 级问题"，自相矛盾，
+                // 模型会据此以为可以收工。
+                if (reqAllPass && errors == 0)
+                    result["note"] = "所有 requirements 都通过，固定自检也没 error 级问题。";
+                else if (reqAllPass)
+                    result["note"] = "requirements 全部通过，但固定自检还有 " + errors
+                        + " 个 error，ok=false，先修掉这些再收工。";
+                else
+                    result["note"] = "固定自检 " + (errors == 0 ? "无 error" : errors + " 个 error")
                       + "；requirements " + reqSummary["pass"] + "/" + reqResults.Count + " 通过。"
                       + " **verdict 不是 pass 的项一律不算通过**——unknown 表示没测到，不等于合格，也不等于不合格。";
             }

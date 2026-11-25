@@ -217,6 +217,17 @@ namespace CadAi.Acad
 
         private JObject EvalCount(JObject res, List<Entity> targets, JObject req)
         {
+            // 上下限都不给 → 区间是 [0, ∞]，任何数量都满足。
+            // 那等于一条没有约束的规则，判 pass 只会制造"都通过了"的假象，
+            // 和"没测到不能说成合格"是同一类错误。
+            var minTok = req["min"];
+            var maxTok = req["max"];
+            bool hasMin = minTok != null && minTok.Type != JTokenType.Null;
+            bool hasMax = maxTok != null && maxTok.Type != JTokenType.Null;
+            if (!hasMin && !hasMax)
+                return Verdict(res, OUNSUP,
+                    "count 既没给 min 也没给 max，等于没有约束，判不出通过与否。补一个上下限（如 \"min\":1 或 \"max\":0）。");
+
             int min = req.Value<int?>("min") ?? 0;
             int max = req.Value<int?>("max") ?? int.MaxValue;
 
@@ -240,6 +251,7 @@ namespace CadAi.Acad
             string want = value == null ? "" : value.ToString();
 
             if (attr.Length == 0) return Verdict(res, OFAIL, "property 需要 attr（layer / color / linetype / height / rotation）");
+            if (value == null) return Verdict(res, OFAIL, "property 需要 value（要拿来比的目标值，如 \"DL-地线\" 或 1）");
             if (targets.Count == 0) return Verdict(res, OUNKNOWN, "目标集合为空，无从判断");
 
             var bad = new JArray();
