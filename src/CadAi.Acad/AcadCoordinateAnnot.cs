@@ -177,10 +177,10 @@ namespace CadAi.Acad
             if (pts.Count > max) { pts = pts.Take(max).ToList(); truncated = true; }
 
             // ---------- 3. 逐点出图 ----------
-            int ok = 0, failed = 0;
-            var created = new JArray();
-            var errors = new JArray();
-            var labels = new JArray();
+            // ---------- 3. 先把标注文字全算出来（纯计算，不建对象）----------
+            // 算不出来的点一次报全；全通过才真正出图，避免图上一半有标注一半没有。
+            var labelList = new List<string>();
+            var items = new List<BatchWrite.Item>();
 
             int idx = 0;
             foreach (var p in pts)
@@ -191,66 +191,94 @@ namespace CadAi.Acad
                     string label = prefix.Length > 0
                         ? prefix + idx + " " + FormatCoord(p, style, prec)
                         : FormatCoord(p, style, prec);
-                    if (label.Length == 0) continue;
 
-                    var textPt = new Point3d(p.X + offX, p.Y + offY, 0);
-
-                    var mt = new MText();
-                    mt.SetDatabaseDefaults(db);
-                    mt.Location = textPt;
-                    mt.TextHeight = height;
-                    mt.Attachment = AttachmentPoint.MiddleLeft;
-                    mt.Contents = label;
-                    mt.Layer = layer;
-                    ms.AppendEntity(mt);
-                    tr.AddNewlyCreatedDBObject(mt, true);
-                    created.Add(mt.Handle.ToString());
-
-                    if (leader)
+                    if (string.IsNullOrEmpty(label))
                     {
-                        var ln = new Line(p, textPt);
-                        ln.Layer = layer;
-                        ms.AppendEntity(ln);
-                        tr.AddNewlyCreatedDBObject(ln, true);
-                        created.Add(ln.Handle.ToString());
+                        labelList.Add(null);
+                        items.Add(BatchWrite.Item.Skip("#" + idx, "坐标格式化成空串，跳过该点"));
+                        continue;
                     }
 
-                    if (dot)
-                    {
-                        var r = Math.Abs(height) * 0.12;
-                        if (r > 0)
-                        {
-                            var c = new Circle(p, Vector3d.ZAxis, r);
-                            c.Layer = layer;
-                            ms.AppendEntity(c);
-                            tr.AddNewlyCreatedDBObject(c, true);
-                            created.Add(c.Handle.ToString());
-                        }
-                    }
-
-                    labels.Add(label);
-                    ok++;
+                    labelList.Add(label);
+                    items.Add(BatchWrite.Item.Ok("#" + idx));
                 }
                 catch (Exception ex)
                 {
-                    failed++;
-                    if (errors.Count < 20) errors.Add(ex.Message);
+                    labelList.Add(null);
+                    items.Add(BatchWrite.Item.Fail("#" + idx, ex.Message));
                 }
             }
 
-            var res = new JObject
+            if (BatchWrite.AnyFailed(items))
             {
-                ["created"] = ok,
-                ["failed"] = failed,
-                ["source"] = source,
-                ["style"] = style,
-                ["precision"] = prec,
-                ["layer"] = layer,
-                ["handles"] = created
-            };
+                BatchWrite.MarkRestSkipped(items, "未执行：同批有其他点算不出标注，整批不标");
+                var bad = BatchWrite.Result("annotate_coordinate", items, true,
+                    "有点算不出标注文字，一处都没标。按 items 里 status=failed 的 error 修正后重试。");
+                bad["created"] = 0;
+                bad["source"] = source;
+                return bad;
+            }
+
+            // ---------- 4. 逐点出图 ----------
+            // 不再逐条吞异常：任何一点失败都上抛，由外层事务回滚整批。
+            var created = new JArray();
+            var labels = new JArray();
+
+            for (int i = 0; i < pts.Count; i++)
+            {
+                var label = labelList[i];
+                if (label == null) continue;   // 上面标了 skipped 的点
+
+                var p = pts[i];
+                var textPt = new Point3d(p.X + offX, p.Y + offY, 0);
+
+                var mt = new MText();
+                mt.SetDatabaseDefaults(db);
+                mt.Location = textPt;
+                mt.TextHeight = height;
+                mt.Attachment = AttachmentPoint.MiddleLeft;
+                mt.Contents = label;
+                mt.Layer = layer;
+                ms.AppendEntity(mt);
+                tr.AddNewlyCreatedDBObject(mt, true);
+                created.Add(mt.Handle.ToString());
+
+                if (leader)
+                {
+                    var ln = new Line(p, textPt);
+                    ln.Layer = layer;
+                    ms.AppendEntity(ln);
+                    tr.AddNewlyCreatedDBObject(ln, true);
+                    created.Add(ln.Handle.ToString());
+                }
+
+                if (dot)
+                {
+                    var r = Math.Abs(height) * 0.12;
+                    if (r > 0)
+                    {
+                        var c = new Circle(p, Vector3d.ZAxis, r);
+                        c.Layer = layer;
+                        ms.AppendEntity(c);
+                        tr.AddNewlyCreatedDBObject(c, true);
+                        created.Add(c.Handle.ToString());
+                    }
+                }
+
+                labels.Add(label);
+            }
+
+            var res = BatchWrite.Result("annotate_coordinate", items, false,
+                "已标注 " + labels.Count + " 个点。");
+            res["created"] = labels.Count;   // 向后兼容：一个点一条标注
+            res["failed"] = 0;
+            res["source"] = source;
+            res["style"] = style;
+            res["precision"] = prec;
+            res["layer"] = layer;
+            res["handles"] = created;
             if (labels.Count > 0 && labels.Count <= 40) res["labels"] = labels;
             if (truncated) res["truncated"] = true;
-            if (errors.Count > 0) res["errors"] = errors;
             return res;
         }
 

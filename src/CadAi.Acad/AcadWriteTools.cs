@@ -26,23 +26,92 @@ namespace CadAi.Acad
                 return ErrObj("ARGS_REQUIRED", "handles 不能为空",
                     "从 find_entities / get_selected_entities 取 handle 数组；批量删除建议走 apply_ops 一次提交。");
 
-            var op = (a["op"] ?? "").ToString().ToLowerInvariant();
+            var op = (a["op"] ?? "").ToString().Trim().ToLowerInvariant();
             var db = doc.Database;
 
-            int ok = 0, failed = 0;
-            var newHandles = new JArray();
-            var errors = new JArray();
-
-            foreach (var token in handlesArr)
+            // ---------- 第一层预检：参数 ----------
+            // 参数错了每一项都会失败，所以只报一条，不在下面刷出 N 条同样的错。
+            string paramError = null;
+            try
             {
-                var h = token.ToString();
-                var id = Dxf.HandleToId(db, h);
-                if (id.IsNull) { failed++; errors.Add(h + ": handle 不存在"); continue; }
+                switch (op)
+                {
+                    case "move":
+                    case "copy":
+                        PointArg(a, "base_point");
+                        PointArg(a, "target_point");
+                        break;
+                    case "rotate":
+                        PointArg(a, "base_point");
+                        if (a["angle_deg"] == null) throw new Exception("rotate 需要 angle_deg");
+                        break;
+                    case "scale":
+                        PointArg(a, "base_point");
+                        if (a["scale_factor"] == null) throw new Exception("scale 需要 scale_factor");
+                        if (a["scale_factor"].Value<double>() <= 0) throw new Exception("scale_factor 必须大于 0");
+                        break;
+                    case "set_layer":
+                        if ((a["layer"] ?? "").ToString().Trim().Length == 0) throw new Exception("缺少 layer 参数");
+                        break;
+                    case "set_color":
+                    {
+                        int ci = a["color"] != null ? a["color"].Value<int>() : 256;
+                        if (ci < 0 || ci > 256) throw new Exception("color 需在 0-256 之间");
+                        break;
+                    }
+                    case "set_linetype":
+                    {
+                        var ltRaw = (a["linetype"] ?? "").ToString().Trim();
+                        if (ltRaw.Length == 0)
+                            throw new Exception("缺少 linetype 参数（如 虚线 / 点划线 / DASHED / ByLayer）");
+                        string ltName, ltErr;
+                        if (!TryResolveLinetype(tr, db, ltRaw, out ltName, out ltErr)) throw new Exception(ltErr);
+                        if (a["linetype_scale"] != null && a["linetype_scale"].Type != JTokenType.Null
+                            && a["linetype_scale"].Value<double>() <= 0)
+                            throw new Exception("linetype_scale 必须大于 0");
+                        break;
+                    }
+                    default:
+                        throw new Exception("不支持的 op：" + op
+                            + "（可用：move / copy / rotate / scale / set_layer / set_color / set_linetype）");
+                }
+            }
+            catch (Exception ex) { paramError = ex.Message; }
 
+            if (paramError != null)
+                return ErrObj("INVALID_ARGS", paramError,
+                    "参数问题换多少个 handle 都一样会失败，先把参数改对再重试。");
+
+            // ---------- 第二层预检：目标 ----------
+            // 这些检查彼此正交（一个 handle 的问题不影响另一个），所以一次报全，
+            // 不要让调用方「改一个、提交一次、再报下一个」。
+            var handleList = new List<string>();
+            foreach (var t in handlesArr) handleList.Add(t.ToString());
+
+            var items = BatchWrite.PrecheckHandles(tr, db, handleList, null);
+
+            if (BatchWrite.AnyFailed(items))
+            {
+                BatchWrite.MarkRestSkipped(items, "未执行：同批有其他目标预检未通过，整批不做");
+                return BatchWrite.Result(op, items, true,
+                    "预检没通过，图纸没有任何改动。按 items 里 status=failed 的 error 修正后重试。");
+            }
+
+            // ---------- 执行 ----------
+            // 不再逐条吞异常：任何一项失败都往外抛，由外层事务 Abort 整批。
+            // 半改的状态比不改更难收拾，而 apply_ops 已经是这么做的，语义要一致。
+            var newHandles = new JArray();
+            BlockTableRecord cs = null;
+            if (op == "copy") cs = (BlockTableRecord)tr.GetObject(db.CurrentSpaceId, OpenMode.ForWrite);
+
+            for (int i = 0; i < handleList.Count; i++)
+            {
+                var h = handleList[i];
                 try
                 {
+                    var id = Dxf.HandleToId(db, h);
                     var ent = tr.GetObject(id, OpenMode.ForWrite, false) as Entity;
-                    if (ent == null) { failed++; errors.Add(h + ": 不是实体"); continue; }
+                    if (ent == null) throw new Exception("取不到实体");
 
                     switch (op)
                     {
@@ -61,7 +130,6 @@ namespace CadAi.Acad
                             if (clone == null) throw new Exception("克隆失败");
                             clone.TransformBy(Matrix3d.Displacement(t - b));
 
-                            var cs = (BlockTableRecord)tr.GetObject(db.CurrentSpaceId, OpenMode.ForWrite);
                             cs.AppendEntity(clone);
                             tr.AddNewlyCreatedDBObject(clone, true);
                             newHandles.Add(clone.Handle.ToString());
@@ -118,23 +186,18 @@ namespace CadAi.Acad
                         default:
                             throw new Exception("不支持的 op：" + op);
                     }
-
-                    ok++;
                 }
                 catch (Exception ex)
                 {
-                    failed++;
-                    errors.Add(h + ": " + ex.Message);
+                    // 整批由外层事务回滚；这里补上"第几项"，否则调用方只知道有个异常、不知道是谁
+                    throw new Exception("第 " + (i + 1) + " 个目标（handle " + h + "）执行失败：" + ex.Message
+                        + "。整批已回滚，图纸没有任何改动。", ex);
                 }
             }
 
-            var result = new JObject
-            {
-                ["op"] = op,
-                ["succeeded"] = ok,
-                ["failed"] = failed,
-                ["errors"] = errors
-            };
+            var result = BatchWrite.Result(op, items, false, "已完成 " + items.Count + " 个对象的 " + op + "。");
+            result["succeeded"] = items.Count;   // 向后兼容：外部脚本还在读这个字段
+            result["failed"] = 0;
             if (newHandles.Count > 0) result["new_handles"] = newHandles;
             return result;
         }
@@ -156,13 +219,17 @@ namespace CadAi.Acad
             var specs = a["entities"] as JArray;
             if (specs == null || specs.Count == 0) return ErrObj("entities 不能为空");
 
-            int ok = 0, failed = 0;
             var created = new JArray();
-            var errors = new JArray();
             var notes = new JArray();
 
-            foreach (var spec in specs)
+            // 先把每个 spec 都 Build 出来，但不入库；全成功再一次性入库。
+            // 这样「画到第 5 个才发现第 3 个定义有问题」不会留下半批实体。
+            var built = new List<Entity>();
+            var items = new List<BatchWrite.Item>();
+
+            for (int i = 0; i < specs.Count; i++)
             {
+                var spec = specs[i];
                 try
                 {
                     var s = spec as JObject;
@@ -189,25 +256,36 @@ namespace CadAi.Acad
                         ent.LinetypeScale = sc;
                     }
 
-                    ms.AppendEntity(ent);
-                    tr.AddNewlyCreatedDBObject(ent, true);
-                    created.Add(ent.Handle.ToString());
-                    ok++;
+                    built.Add(ent);
+                    items.Add(BatchWrite.Item.Ok("#" + (i + 1) + " " + kind));
                 }
                 catch (Exception ex)
                 {
-                    failed++;
-                    errors.Add(ex.Message);
+                    items.Add(BatchWrite.Item.Fail("#" + (i + 1), ex.Message));
                 }
             }
 
-            var res = new JObject
+            if (BatchWrite.AnyFailed(items))
             {
-                ["created"] = ok,
-                ["failed"] = failed,
-                ["handles"] = created,
-                ["errors"] = errors
-            };
+                foreach (var e in built) { try { e.Dispose(); } catch { } }
+                BatchWrite.MarkRestSkipped(items, "未执行：同批有其他实体定义不合法，整批不画");
+                var bad = BatchWrite.Result("draw_entities", items, true,
+                    "有实体定义不合法，一个都没画（游离对象已释放）。按 items 里 status=failed 的 error 修正后重试。");
+                bad["created"] = 0;
+                return bad;
+            }
+
+            foreach (var ent in built)
+            {
+                ms.AppendEntity(ent);
+                tr.AddNewlyCreatedDBObject(ent, true);
+                created.Add(ent.Handle.ToString());
+            }
+
+            var res = BatchWrite.Result("draw_entities", items, false, "已绘制 " + built.Count + " 个实体。");
+            res["created"] = built.Count;   // 向后兼容
+            res["failed"] = 0;
+            res["handles"] = created;
             if (notes.Count > 0) res["notes"] = notes;
             return res;
         }
@@ -487,30 +565,41 @@ namespace CadAi.Acad
             var handlesArr = a["handles"] as JArray;
             if (handlesArr == null || handlesArr.Count == 0) return ErrObj("handles 不能为空");
 
-            int ok = 0, failed = 0;
-            var errors = new JArray();
+            var handleList = new List<string>();
+            foreach (var t in handlesArr) handleList.Add(t.ToString());
 
-            foreach (var token in handlesArr)
+            var items = BatchWrite.PrecheckHandles(tr, doc.Database, handleList, null);
+
+            if (BatchWrite.AnyFailed(items))
             {
-                var h = token.ToString();
-                var id = Dxf.HandleToId(doc.Database, h);
-                if (id.IsNull) { failed++; errors.Add(h + ": 不存在"); continue; }
+                BatchWrite.MarkRestSkipped(items, "未执行：同批有其他目标预检未通过，整批不做");
+                var bad = BatchWrite.Result("delete", items, true,
+                    "预检没通过，一个对象都没删。按 items 里 status=failed 的 error 修正后重试。");
+                bad["deleted"] = 0;
+                return bad;
+            }
 
+            for (int i = 0; i < handleList.Count; i++)
+            {
+                var h = handleList[i];
                 try
                 {
+                    var id = Dxf.HandleToId(doc.Database, h);
                     var ent = tr.GetObject(id, OpenMode.ForWrite, false) as Entity;
-                    if (ent == null) { failed++; errors.Add(h + ": 不是实体"); continue; }
+                    if (ent == null) throw new Exception("取不到实体");
                     ent.Erase();
-                    ok++;
                 }
                 catch (Exception ex)
                 {
-                    failed++;
-                    errors.Add(h + ": " + ex.Message);
+                    throw new Exception("第 " + (i + 1) + " 个目标（handle " + h + "）删除失败：" + ex.Message
+                        + "。整批已回滚，一个对象都没删。", ex);
                 }
             }
 
-            return new JObject { ["deleted"] = ok, ["failed"] = failed, ["errors"] = errors };
+            var res = BatchWrite.Result("delete", items, false, "已删除 " + items.Count + " 个对象。");
+            res["deleted"] = items.Count;   // 向后兼容
+            res["failed"] = 0;
+            return res;
         }
 
         // ---------- 撤销 / 缩放 ----------

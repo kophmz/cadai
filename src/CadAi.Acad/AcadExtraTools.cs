@@ -163,61 +163,93 @@ namespace CadAi.Acad
                     "加更严格的过滤条件（layer / 更长的 text_contains），不要一次改全图。",
                     new JObject { ["count"] = candidates.Count, ["valid_range"] = new JObject { ["max"] = MaxScan } });
 
-            int matchedEntities = 0, changedTexts = 0, failed = 0;
+            int matchedEntities = 0, changedTexts = 0;
             var samples = new JArray();
-            var errors = new JArray();
+            var items = new List<BatchWrite.Item>();
 
+            // 第一遍：只取文字槽、不写值。取不到的攒起来一次报全，
+            // 不要「改到第 50 个才发现第 30 个有问题」——那是半改状态。
+            var plan = new List<KeyValuePair<Entity, List<TextSlot>>>();
             foreach (var ent in candidates)
             {
+                string hh = "";
+                try { hh = ent.Handle.ToString(); } catch { }
                 try
                 {
                     var slots = TextSlots(ent, tr, !dryRun);
-                    bool hit = false;
-
-                    foreach (var slot in slots)
-                    {
-                        var next = ApplyReplace(slot.Old, find, repl, substring, cmp);
-                        if (next == null) continue;
-
-                        hit = true;
-                        changedTexts++;
-
-                        if (samples.Count < 8)
-                        {
-                            samples.Add(new JObject
-                            {
-                                ["handle"] = ent.Handle.ToString(),
-                                ["type"] = Dxf.TypeName(ent),
-                                ["old"] = Clip(slot.Old),
-                                ["new"] = Clip(next)
-                            });
-                        }
-
-                        if (!dryRun) slot.Set(next);
-                    }
-
-                    if (hit) matchedEntities++;
+                    plan.Add(new KeyValuePair<Entity, List<TextSlot>>(ent, slots));
+                    items.Add(BatchWrite.Item.Ok(hh));
                 }
                 catch (Exception ex)
                 {
-                    failed++;
-                    if (errors.Count < 10) errors.Add(ent.Handle.ToString() + ": " + ex.Message);
+                    items.Add(BatchWrite.Item.Fail(hh, ex.Message));
                 }
             }
 
-            var result = new JObject
+            if (BatchWrite.AnyFailed(items))
             {
-                ["dry_run"] = dryRun,
-                ["applied"] = !dryRun,
-                ["matched_entities"] = matchedEntities,
-                ["changed_texts"] = changedTexts,
-                ["failed"] = failed,
-                ["samples"] = samples,
-                ["errors"] = errors
-            };
+                BatchWrite.MarkRestSkipped(items, "未执行：同批有其他实体取不到文字，整批不改");
+                var bad = BatchWrite.Result("replace_text", items, true,
+                    dryRun
+                        ? "预览阶段就发现了问题，图纸本来就没改。按 items 里 status=failed 的 error 收窄过滤条件后重试。"
+                        : "有实体取不到文字，一处都没改。按 items 里 status=failed 的 error 收窄过滤条件后重试。");
+                bad["dry_run"] = dryRun;
+                bad["applied"] = false;
+                bad["matched_entities"] = 0;
+                bad["changed_texts"] = 0;
+                return bad;
+            }
+
+            // 第二遍：算替换、写值。这里不再逐条吞异常，失改由上抛让外层事务回滚。
+            for (int i = 0; i < plan.Count; i++)
+            {
+                var ent = plan[i].Key;
+                bool hit = false;
+
+                foreach (var slot in plan[i].Value)
+                {
+                    var next = ApplyReplace(slot.Old, find, repl, substring, cmp);
+                    if (next == null) continue;
+
+                    hit = true;
+                    changedTexts++;
+
+                    if (samples.Count < 8)
+                    {
+                        samples.Add(new JObject
+                        {
+                            ["handle"] = EntHandle(ent),
+                            ["type"] = Dxf.TypeName(ent),
+                            ["old"] = Clip(slot.Old),
+                            ["new"] = Clip(next)
+                        });
+                    }
+
+                    if (!dryRun) slot.Set(next);
+                }
+
+                if (hit) matchedEntities++;
+            }
+
+            var result = BatchWrite.Result("replace_text", items, false,
+                dryRun
+                    ? "这是预览，图纸没有任何改动。"
+                    : "已修改 " + changedTexts + " 处文字（涉及 " + matchedEntities + " 个实体）。");
+            result["dry_run"] = dryRun;
+            result["applied"] = !dryRun;
+            result["matched_entities"] = matchedEntities;
+            result["changed_texts"] = changedTexts;   // 向后兼容
+            result["failed"] = 0;
+            if (samples.Count > 0) result["samples"] = samples;
             if (dryRun)
                 result["note"] = "这只是预览，图纸没有任何改动。确认数量和样例无误后，用 dry_run=false 且 confirm=true 再调用一次才会真正写入。";
             return result;
+        }
+
+        /// <summary>读 handle，坏对象不抛。</summary>
+        private static string EntHandle(Entity ent)
+        {
+            try { return ent.Handle.ToString(); } catch { return ""; }
         }
 
         /// <summary>实体里可替换的文字槽位。limitReached 时只读打开，避免预览阶段产生写锁。</summary>
