@@ -168,14 +168,14 @@ commit `eeb3e8e`（2026-11-25）。32 条断言全过，四项回归全过，`ro
 
 ### P2 · 补齐能力
 
-| 编号 | 项 | 新判断 |
+| 编号 | 项 | 状态 |
 |---|---|---|
-| **T11** | `mirror` | 用 `Matrix3d.Mirroring`，**不走负缩放**；真机确认文字方向即可 |
-| **T16** | `offset` | `Curve.GetOffsetCurves` 覆盖全部 Curve 类型，不只多段线 |
-| **T5** | `plan_token` | 签名必须覆盖内容（防 ABA）；自动存 `doc.UserData` 比对，**不让模型传参** |
-| **T7** | `regress.py` | 串 Harness + test_doctools + routing_bench |
-| **T20** | 写工具同参重复警告 | T6 的替代，约 10 行 |
-| **T19** | `OnIdle` 重入观测 | 只加序号观测，不改行为 |
+| **T11** | `mirror` | ✅ `4560f48` 用 `Matrix3d.Mirroring`；**实测文字不反字**，不需按类型特殊处理 |
+| **T16** | `offset` | ✅ `4560f48` 用 `Curve.GetOffsetCurves`，覆盖全部曲线类型（不只多段线） |
+| **T5** | `plan_token` | ✅ `779adcb` 内容签名 + `ConditionalWeakTable`，自动存比对，不让模型传参 |
+| **T7** | `regress.py` | ✅ `a9dfbcd` 7 步一键回归，`--reopen` 自动切目录 |
+| **T20** | 写工具同参重复警告 | ✅ `779adcb` 只提醒不中止 |
+| **T19** | `OnIdle` 重入观测 | ✅ `779adcb` 计数 + `AIDIAG` 输出，不改行为 |
 
 ### P3 · 按需
 
