@@ -36,6 +36,10 @@ namespace CadAi.Acad
 
         private string ApplyOps(Document doc, JObject a)
         {
+            // 供写入账簿收集本批新建的 handle：apply_ops 对外只返回 plan 文字，
+            // 账簿拿不到子结果就没法撤销批里的 draw / copy。
+            LastBatchResults.Clear();
+
             var ops = a["ops"] as JArray;
             if (ops == null || ops.Count == 0)
                 return ErrorJson("EMPTY_OPS", "ops 为空",
@@ -120,6 +124,7 @@ namespace CadAi.Acad
                     }
 
                     plan.Add(DescribeOp(tool, args, result));
+                    LastBatchResults.Add(result);
                     applied++;
                 }
 

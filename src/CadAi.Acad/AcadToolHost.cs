@@ -19,6 +19,12 @@ namespace CadAi.Acad
     /// </summary>
     internal sealed partial class AcadToolHost : IToolHost
     {
+        /// <summary>
+        /// apply_ops 每个子 op 的结果。对外的 plan 只有文字描述，
+        /// 写入账簿要从这里拿新建的 handle 才能撤销批里的 draw / copy。
+        /// </summary>
+        internal readonly List<JObject> LastBatchResults = new List<JObject>();
+
         // ---------- 上下文 ----------
 
         public string ContextBrief()
@@ -86,15 +92,25 @@ namespace CadAi.Acad
 
             using (doc.LockDocument())
             {
-                // 这几个必须脱离事务执行
+                // 写工具执行前先拍快照：必须在任何写事务开始之前，且已经持锁（读实体也要锁）。
+                // 拍不到快照不影响执行，只是那一步撤不了，不会静默谎报。
+                var journal = AcadJournal.TryCapture(doc, tool, a);
+
+                // undo 走纯托管记账、自己开事务，所以排在事务外
                 if (tool == "undo") return DoUndo(doc, a).ToString(Formatting.None);
+                // 这几个必须脱离事务执行
                 if (tool == "zoom_to") return DoZoom(doc, a).ToString(Formatting.None);
                 if (tool == "capture_view") return CaptureView(doc, a).ToString(Formatting.None);
                 // 单位与清理：Purge 要求没有打开的对象，所以也在事务外做
                 if (tool == "set_units") return SetUnitsTool(doc, a).ToString(Formatting.None);
                 if (tool == "purge_unused") return PurgeUnusedTool(doc, a).ToString(Formatting.None);
                 // 原子批：自己开事务、自己决定 Commit 还是 Abort，必须排在事务外
-                if (tool == "apply_ops") return ApplyOps(doc, a);
+                if (tool == "apply_ops")
+                {
+                    var raw = ApplyOps(doc, a);
+                    AcadJournal.PushBatch(doc, journal, raw, LastBatchResults);
+                    return raw;
+                }
                 // 拾取：GetPoint / GetSelection / GetCorner 是阻塞的，会一直等用户操作，
                 // 绝不能带着事务挂在这儿（事务开那么久，后面读实体全是旧状态）
                 if (tool == "pick") return Pick(doc, a).ToString(Formatting.None);
@@ -137,6 +153,7 @@ namespace CadAi.Acad
                                     DetailAvailable(ToolCatalog.Names));
                         }
                         tr.Commit();
+                        AcadJournal.Push(doc, journal, result);
                         return result.ToString(Formatting.None);
                     }
                     catch (Exception ex)

@@ -802,7 +802,7 @@
     "type": "function",
     "function": {
       "name": "undo",
-      "description": "撤销最近 N 步修改（CAD 原生 UNDO）。当用户说『撤销』『回退』『刚才弄错了』或你自己发现批量修改有误时调用。",
+      "description": "撤销 CadAI 自己做过的最近 N 步写入。当用户说『撤销』『回退』『刚才弄错了』或你自己发现批量修改有误时调用。只能撤 CadAI 做过的改动（测绘回放），用户手动在 CAD 里做的改动要用 Ctrl+Z，撤不了。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -810,7 +810,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 50,
-            "description": "撤销步数，默认 1"
+            "description": "撤销几个 CadAI 写入操作，默认 1。只数 CadAI 做过的，不数手动操作"
           }
         },
         "required": []

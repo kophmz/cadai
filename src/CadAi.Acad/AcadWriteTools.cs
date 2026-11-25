@@ -515,22 +515,15 @@ namespace CadAi.Acad
 
         // ---------- 撤销 / 缩放 ----------
 
+        /// <summary>
+        /// 撤销 CadAI 自己做过的写入。
+        /// 走账簿回放，不发 CAD 命令：工具调用跑在应用上下文，命令通道不可靠（见 AcadJournal 注释）。
+        /// </summary>
         private JObject DoUndo(Document doc, JObject a)
         {
-            int steps = a["steps"] != null ? a["steps"].Value<int>() : 1;
-            if (steps < 1) steps = 1;
-            if (steps > 50) steps = 50;
-
-            // 用命令串而不是 Editor.Command：从 Idle 上下文发起的调用里，
-            // Editor.Command 容易碰上"没有活动命令上下文"。
-            doc.SendStringToExecute("_.UNDO " + steps + " ", true, false, false);
-
-            return new JObject
-            {
-                ["undo_steps"] = steps,
-                ["note"] = "UNDO 已提交给 AutoCAD，异步执行，稍后视图会回退"
-            };
+            return AcadJournal.Undo(doc, a);
         }
+
 
         private JObject DoZoom(Document doc, JObject a)
         {
