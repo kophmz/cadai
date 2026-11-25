@@ -32,6 +32,16 @@ namespace CadAi.Acad
         private static readonly ConcurrentQueue<Item> Queue = new ConcurrentQueue<Item>();
         private static int _initialized;
 
+        private static int _inIdle;         // 0 = 不在 OnIdle 内
+        private static int _reentryCount;   // 观测：OnIdle 被重入的次数（正常应为 0）
+
+        /// <summary>
+        /// 诊断用：OnIdle 重入次数。0 是正常。
+        /// 非 0 说明有 Work() 起了嵌套消息循环 —— 那时队列会被提前执行，
+        /// 「超时后不重复执行」的保证在某些阻塞形态下不成立。
+        /// </summary>
+        internal static int ReentryCount { get { return Volatile.Read(ref _reentryCount); } }
+
         /// <summary>
         /// 文档结构变更（新建/打开/关闭）之后必须让出一轮 Idle。
         ///
@@ -61,25 +71,38 @@ namespace CadAi.Acad
 
         private static void OnIdle(object sender, EventArgs e)
         {
-            Item item;
-            var budget = 0;
-            // 单次 Idle 最多跑 16 个任务，避免长时间占着消息循环造成界面卡顿
-            while (budget++ < 16 && Queue.TryDequeue(out item))
+            // 观测用：Idle 理论上不该重入，但 Work() 里如果起了嵌套消息循环（比如 pick），
+            // 就会在嵌套层再进一次 OnIdle —— 那时队列任务会被提前执行，"超时"机制在某些
+            // 阻塞形态下根本不触发。这里只计数，不改行为：在没有「重入真实发生过」的证据之前
+            // 动调度逻辑，风险大于收益。看 ReentryCount 有值了再来改。
+            if (Interlocked.Exchange(ref _inIdle, 1) == 1) Interlocked.Increment(ref _reentryCount);
+
+            try
             {
-                // 调用方已经超时走了。这里跳过，不然写操作会在"报失败"之后悄悄落盘。
-                // 注意：判断与 Work() 之间仍有微秒级窗口，Cancelled 在那一瞬被置位时任务仍会执行 ——
-                // 这个窗口无法消除（不能拿锁把整个主线程消息循环卡住），但它是微秒级，
-                // 而缺陷原本是"必然执行"，改后是"理论上极小概率执行"。
-                if (item.Cancelled) continue;
-
-                try { item.Work(); }
-                catch { /* 异常已经通过 TaskCompletionSource 传给调用方 */ }
-
-                if (_settle)
+                Item item;
+                var budget = 0;
+                // 单次 Idle 最多跑 16 个任务，避免长时间占着消息循环造成界面卡顿
+                while (budget++ < 16 && Queue.TryDequeue(out item))
                 {
-                    _settle = false;
-                    break;
+                    // 调用方已经超时走了。这里跳过，不然写操作会在"报失败"之后悄悄落盘。
+                    // 注意：判断与 Work() 之间仍有微秒级窗口，Cancelled 在那一瞬被置位时任务仍会执行 ——
+                    // 这个窗口无法消除（不能拿锁把整个主线程消息循环卡住），但它是微秒级，
+                    // 而缺陷原本是"必然执行"，改后是"理论上极小概率执行"。
+                    if (item.Cancelled) continue;
+
+                    try { item.Work(); }
+                    catch { /* 异常已经通过 TaskCompletionSource 传给调用方 */ }
+
+                    if (_settle)
+                    {
+                        _settle = false;
+                        break;
+                    }
                 }
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _inIdle, 0);
             }
         }
 

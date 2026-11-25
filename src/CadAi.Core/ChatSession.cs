@@ -234,6 +234,9 @@ namespace CadAi.Core
              * 而只读工具参数一样、结果必然一样，重调纯属烧预算。 */
             var repeats = new Dictionary<string, int>(StringComparer.Ordinal);
 
+            /* 写工具的重复调用计数：只用来提醒一次，不中止（T20）。 */
+            var writeRepeats = new Dictionary<string, int>(StringComparer.Ordinal);
+
             /* 无进展检测：判据是"这一轮有没有拿到新信息"，不是"参数是否相同"。
              * 模型每步换一个小参数（换个图层、换 offset、换个说法再搜一次）时，
              * 只认参数的计数器永远停在 1，一路读到预算耗尽。 */
@@ -582,11 +585,37 @@ namespace CadAi.Core
                             if (!readSignatures.Add(ToolFacts.ContentSignature(result)))
                                 redundantThisRound = true;
                         }
-                        else if (ok)
+                        else
                         {
-                            // 真写过东西就是进展，之前的冗余记录一笔勾销。
-                            // 不清的话，"改一处 → 看一眼 → 再改"这种正常节奏会被误判成原地打转。
-                            readSignatures.Clear();
+                            /* 写工具的重复调用：**只提醒、不中止**。
+                             *
+                             * 「再画一条」「再删一个」是完全合理的重复，不能像只读那样 5 次就掐断；
+                             * 但"完全相同的参数再写一遍"多半是模型没意识到上一次已经成功了
+                             * （超时、断线重连之后最容易发生），提醒一次比让它静默画两遍划算。
+                             */
+                            var wkey = name + "|" + rawArgs;
+                            int wtimes;
+                            writeRepeats.TryGetValue(wkey, out wtimes);
+                            wtimes++;
+                            writeRepeats[wkey] = wtimes;
+
+                            if (wtimes == 2)
+                            {
+                                messages.Add(new JObject
+                                {
+                                    ["role"] = "user",
+                                    ["content"] = "你刚刚已经用完全相同的参数调过一次 " + name
+                                        + "。如果目的相同，先用 get_drawing_info 或 check_drawing 确认现状，别重复写；"
+                                        + "如果确实要做第二遍（比如再画一条同样的线），继续就行。"
+                                });
+                            }
+
+                            if (ok)
+                            {
+                                // 真写过东西就是进展，之前的冗余记录一笔勾销。
+                                // 不清的话，"改一处 → 看一眼 → 再改"这种正常节奏会被误判成原地打转。
+                                readSignatures.Clear();
+                            }
                         }
                     }
 

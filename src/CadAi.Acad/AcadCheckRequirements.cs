@@ -393,6 +393,15 @@ namespace CadAi.Acad
 
             foreach (var ent in targets)
             {
+                // ★ 文字类实体不要碰 GeometricExtents：它要解析字体排版，
+                // 字体缺失时 AutoCAD 原生层会直接崩（AccessViolationException 属损坏状态异常，
+                // 托管 try/catch 抓不住 —— 2026-11-25 真崩过一次）。这类实体按"测不到"处理。
+                if (ent is DBText || ent is MText || ent is AttributeReference || ent is AttributeDefinition)
+                {
+                    noBox++;
+                    continue;
+                }
+
                 Extents3d ext;
                 try { ext = ent.GeometricExtents; }
                 catch { noBox++; continue; }

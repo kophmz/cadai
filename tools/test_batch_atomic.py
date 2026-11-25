@@ -66,6 +66,10 @@ def main() -> int:
     print(f"[路径] {dwg}")
 
     print("\n0) 建图（同时把图纸目录切到测试目录）")
+    # 先丢掉当前图：有未保存内容时 new_from_template 会弹「是否保存」框，
+    # 那个框是模态的、在用户主桌面上，自动化点不到（独立桌面与主桌面隔离），
+    # 结果就是测试卡死。无图时这一步返回 error，无害。
+    cad.call("close_drawing", {"discard": True})
     r = cad.new_from_template(dwg)
     check("建图并打开", r["data"].get("opened") is True, r)
 
@@ -162,6 +166,38 @@ def main() -> int:
     d = r["data"]
     check("status=ok", d.get("status") == "ok", d)
     check("created=2", d.get("created") == 2, d)
+
+    print("\n9b) T5：预览之后图纸被改 → apply 必须拒（STALE_PLAN）")
+    r = cad.call("draw_entities", {"layer": "T5", "entities": [
+        {"kind": "text", "points": [[0, 3000]], "text": "AAA-1", "height": 30},
+        {"kind": "text", "points": [[0, 3100]], "text": "AAA-2", "height": 30},
+    ]})
+    t5h = list(r["data"].get("handles") or [])
+    check("画了两个文字", len(t5h) == 2, r["data"])
+
+    r = cad.call("replace_text", {"find": "AAA", "replace": "BBB", "substring": True,
+                                  "layer": "T5", "dry_run": True})
+    check("预览命中 2 处", r["data"].get("changed_texts") == 2, r["data"])
+
+    # 模拟「用户看完预览，自己动了一下图」
+    r = cad.call("transform_entities", {"handles": [t5h[0]], "op": "move",
+                                        "base_point": [0, 3000], "target_point": [100, 3000]})
+    check("移动了其中一个文字", r["data"].get("status") == "ok", r["data"])
+
+    r = cad.call("replace_text", {"find": "AAA", "replace": "BBB", "substring": True,
+                                  "layer": "T5", "dry_run": False, "confirm": True})
+    d = r["data"]
+    check("拒：STALE_PLAN", d.get("code") == "STALE_PLAN", d)
+    q = cad.call("query_entity", {"handle": t5h[1]})
+    check("图纸确实一处都没改", "AAA-2" in str((q.get("data") or {}).get("text", "")), q.get("data"))
+
+    print("\n9c) 重新预览后同一操作应当放行")
+    cad.call("replace_text", {"find": "AAA", "replace": "BBB", "substring": True,
+                              "layer": "T5", "dry_run": True})
+    r = cad.call("replace_text", {"find": "AAA", "replace": "BBB", "substring": True,
+                                  "layer": "T5", "dry_run": False, "confirm": True})
+    d = r["data"]
+    check("status=ok 且改了 2 处", d.get("status") == "ok" and d.get("changed_texts") == 2, d)
 
     print("\n10) 收尾：check_drawing 不该因为这次改造误报")
     r = cad.call("check_drawing", {})

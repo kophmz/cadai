@@ -110,8 +110,13 @@ namespace CadAi.Acad
                 try
                 {
                     var id = Dxf.HandleToId(db, h);
-                    var ent = tr.GetObject(id, OpenMode.ForWrite, false) as Entity;
+                    var ent = tr.GetObject(id, OpenMode.ForRead, false) as Entity;
                     if (ent == null) throw new Exception("取不到实体");
+
+                    // 预检阶段已经以只读打开过它，同一事务里再 GetObject(ForWrite) 拿到的
+                    // 还是只读副本（不会自动升级），直接改会触发 AutoCAD 原生断言
+                    // dbobji.cpp eNotOpenForWrite、把 CAD 崩掉。显式升级。
+                    if (!ent.IsWriteEnabled) ent.UpgradeOpen();
 
                     switch (op)
                     {
@@ -585,8 +590,10 @@ namespace CadAi.Acad
                 try
                 {
                     var id = Dxf.HandleToId(doc.Database, h);
-                    var ent = tr.GetObject(id, OpenMode.ForWrite, false) as Entity;
+                    var ent = tr.GetObject(id, OpenMode.ForRead, false) as Entity;
                     if (ent == null) throw new Exception("取不到实体");
+                    // 预检已只读打开过；升级而不是重新 GetObject(ForWrite)（那拿到的是只读副本）
+                    if (!ent.IsWriteEnabled) ent.UpgradeOpen();
                     ent.Erase();
                 }
                 catch (Exception ex)

@@ -446,6 +446,10 @@ namespace CadAi.Acad
 
                 Write("WebView2 运行时：" + PaletteHost.RuntimeVersion());
 
+                // 0 是正常。非 0 说明有工具调用起了嵌套消息循环，队列被提前执行 ——
+                // 那种情况下「超时后不重复执行」的保证不成立，要回来查。
+                Write("OnIdle 重入次数：" + CadDispatcher.ReentryCount + "（正常为 0）");
+
 
                 var udf = PaletteHost.UserDataFolder();
                 var exists = System.IO.Directory.Exists(udf);

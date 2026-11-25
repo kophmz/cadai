@@ -163,9 +163,33 @@ namespace CadAi.Acad
                     "加更严格的过滤条件（layer / 更长的 text_contains），不要一次改全图。",
                     new JObject { ["count"] = candidates.Count, ["valid_range"] = new JObject { ["max"] = MaxScan } });
 
+            // ★ 走 filter 分支时，候选实体是 AllEntities 用 ForRead 打开的（只读）。
+            // 直接 slot.Set 会触发 AutoCAD 原生断言 dbobji.cpp eNotOpenForWrite，**CAD 直接崩**。
+            // handles 分支按 dryRun 选了模式，filter 分支没有 —— 这里统一补升级。
+            if (!dryRun)
+            {
+                foreach (var ent in candidates)
+                {
+                    try { if (!ent.IsWriteEnabled) ent.UpgradeOpen(); }
+                    catch { /* 个别对象升级不了就到 Set 时再报，不因一个坏对象整批不做 */ }
+                }
+            }
+
             int matchedEntities = 0, changedTexts = 0;
             var samples = new JArray();
             var items = new List<BatchWrite.Item>();
+
+            // 预演存指纹、执行比指纹：中间有人改过图就拒绝，别基于过期前提动手。
+            var planSig = PlanGuard.Sign(candidates, tr);
+            if (dryRun)
+            {
+                PlanGuard.Save(doc, "replace_text", planSig);
+            }
+            else
+            {
+                var stale = PlanGuard.Check(doc, "replace_text", planSig);
+                if (stale != null) return stale;
+            }
 
             // 第一遍：只取文字槽、不写值。取不到的攒起来一次报全，
             // 不要「改到第 50 个才发现第 30 个有问题」——那是半改状态。

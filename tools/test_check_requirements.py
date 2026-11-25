@@ -56,6 +56,8 @@ def main() -> int:
     print(f"[实例] port={cad.port}  tool通道={cad.has_tool_channel()}")
 
     print("\n0) 建图 + 造靶子：3 个圆(半径 10/20/30) + 2 个文字(TK-01/TK-02, 字高 50)")
+    # 先丢当前图：有未保存内容时 new_from_template 会弹保存框（模态、自动化点不到）
+    cad.call("close_drawing", {"discard": True})
     r = cad.new_from_template(dwg)
     check("建图并打开", r["data"].get("opened") is True, r)
 
