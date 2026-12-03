@@ -25,11 +25,16 @@ namespace CadAi.Acad
 
         private static PaletteSet _palette;
         private static WebView2 _web;
+        private static TextBox _errorBox;
         private static string _currentUrl;
         private static string _lastError;
         private static bool _reloadTried;
         private static bool _webReady;
         private static bool _failed;
+
+        // 冷启动实测可超过 60 秒（内存紧张时更久）：阈值只用来"尽快告知"，
+        // 真正的失败仍然由初始化/导航回调判定。超时后页面若加载成功会自动恢复。
+        private const int InitTimeoutMs = 30000;
 
         /// <summary>最近一次面板错误，供 AIDIAG 输出。</summary>
         public static string LastError
@@ -120,6 +125,8 @@ namespace CadAi.Acad
                 if (_palette != null) { try { _palette.Dispose(); } catch { } }
                 _palette = null;
                 _web = null;
+                _errorBox = null;
+                _lastError = null;   // 重建即重新开始，别让 AIDIAG 一直报上一条旧错误
                 _failed = false;
                 _webReady = false;
                 _reloadTried = false;
@@ -180,6 +187,8 @@ namespace CadAi.Acad
                 Margin = Padding.Empty,
                 Padding = Padding.Empty
             };
+
+            _errorBox = null;
 
             WebView2 web = null;
             Timer watchdog = null;
@@ -266,7 +275,14 @@ namespace CadAi.Acad
 
                 web.NavigationCompleted += (s, e) =>
                 {
-                    if (e.IsSuccess) { _reloadTried = false; return; }
+                    if (e.IsSuccess)
+                    {
+                        _reloadTried = false;
+                        // 超时提示先出现过也没关系：页面真的加载成功就把提示撤掉，
+                        // 否则用户会对着一条已经不成立的错误没法用面板。
+                        Recover(host, web, "页面已加载");
+                        return;
+                    }
 
                     // 首次加载失败可能是面板刚创建、服务还没就绪，重试一次再报错
                     if (!_reloadTried)
@@ -316,16 +332,18 @@ namespace CadAi.Acad
             if (web != null) FocusWeb(host, web);
 
             // 初始化既没成功也没失败（浏览器进程起不来）时会一直白板，
-            // 这里用 12 秒看门狗把它变成一条明确的错误信息。
+            // 这里用看门狗把它变成一条明确的提示。
+            // 注意：冷启动实测可超过 60 秒，超时 ≠ 失败——页面仍在后台加载，
+            // 加载成功会走 Recover() 自动撤掉提示，所以这里不做不可逆处理。
             if (web != null && !_webReady && !_failed)
             {
-                watchdog = new Timer { Interval = 12000 };
+                watchdog = new Timer { Interval = InitTimeoutMs };
                 watchdog.Tick += (s, e) =>
                 {
                     try { watchdog.Stop(); watchdog.Dispose(); } catch { }
                     if (_webReady || _failed) return;
-                    Fail(host, web, url, "WebView2 初始化超时（12 秒内没有完成）。"
-                        + "通常是运行时无法启动浏览器进程，或当前会话没有桌面。");
+                    Fail(host, web, url, "WebView2 启动较慢（已等待 " + (InitTimeoutMs / 1000) + " 秒）。"
+                        + "通常是首次冷启动或内存紧张；页面仍在后台加载，成功后会立即自动恢复。");
                 };
                 watchdog.Start();
             }
@@ -391,25 +409,32 @@ namespace CadAi.Acad
 
             try
             {
-                var box = new TextBox
+                // 复用同一个错误框：重复 Fail 不会叠出一堆 TextBox
+                if (_errorBox == null || _errorBox.IsDisposed)
                 {
-                    Multiline = true,
-                    ReadOnly = true,
-                    Dock = DockStyle.Fill,
-                    BorderStyle = BorderStyle.None,
-                    ScrollBars = ScrollBars.Vertical,
-                    BackColor = Color.White,
-                    ForeColor = Color.FromArgb(170, 30, 30),
-                    Font = new Font("Microsoft YaHei UI", 9f),
-                    Text = message + "\r\n\r\n"
-                         + "服务地址（复制到浏览器可直接使用）：\r\n" + url + "\r\n\r\n"
-                         + "排查顺序：\r\n"
-                         + "1. 命令行执行 AIDIAG，看运行时版本与最近错误\r\n"
-                         + "2. 关闭 CAD，删除 %LOCALAPPDATA%\\CadAI\\WebView2 后重开\r\n"
-                         + "3. 仍失败就执行 AIWEB，用系统浏览器打开"
-                };
-                host.Controls.Add(box);
-                box.BringToFront();
+                    _errorBox = new TextBox
+                    {
+                        Multiline = true,
+                        ReadOnly = true,
+                        Dock = DockStyle.Fill,
+                        BorderStyle = BorderStyle.None,
+                        ScrollBars = ScrollBars.Vertical,
+                        BackColor = Color.White,
+                        ForeColor = Color.FromArgb(170, 30, 30),
+                        Font = new Font("Microsoft YaHei UI", 9f)
+                    };
+                    host.Controls.Add(_errorBox);
+                }
+
+                _errorBox.Text = message + "\r\n\r\n"
+                     + "服务地址（复制到浏览器可直接使用）：\r\n" + url + "\r\n\r\n"
+                     + "排查顺序：\r\n"
+                     + "1. 命令行执行 AIDIAG，看运行时版本与最近错误\r\n"
+                     + "2. 先用 AIWEB 在系统浏览器里继续（同一会话与配置）\r\n"
+                     + "3. 只有反复失败才：关闭 CAD，删除 %LOCALAPPDATA%\\CadAI\\WebView2 后重开\r\n\r\n"
+                     + "提示：若这条错误稍后自行消失，说明页面只是加载慢，已自动恢复，可忽略。";
+
+                _errorBox.BringToFront();
             }
             catch { }
 
@@ -417,6 +442,38 @@ namespace CadAi.Acad
             {
                 var doc = Autodesk.AutoCAD.ApplicationServices.Application.DocumentManager.MdiActiveDocument;
                 if (doc != null) doc.Editor.WriteMessage("\n[CadAI] 面板异常：" + message + "\n");
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// Fail() 的反向操作：初始化/导航最终成功时撤掉红字、恢复页面。
+        /// 没有这一步就是「超时一次、永远红字」——页面其实已经加载好了。
+        /// </summary>
+        private static void Recover(Panel host, WebView2 web, string reason)
+        {
+            if (!_failed) return;
+
+            _failed = false;
+            _lastError = null;
+
+            try
+            {
+                if (_errorBox != null && !_errorBox.IsDisposed)
+                {
+                    if (host != null && host.Controls.Contains(_errorBox)) host.Controls.Remove(_errorBox);
+                    _errorBox.Dispose();
+                }
+            }
+            catch { }
+            _errorBox = null;
+
+            try { if (web != null) web.Visible = true; } catch { }
+
+            try
+            {
+                var doc = Autodesk.AutoCAD.ApplicationServices.Application.DocumentManager.MdiActiveDocument;
+                if (doc != null) doc.Editor.WriteMessage("\n[CadAI] 面板已恢复（" + reason + "）。\n");
             }
             catch { }
         }

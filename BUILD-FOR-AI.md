@@ -698,8 +698,10 @@ WebView2 三件事：
 1. `CreationProperties.UserDataFolder` 指到 `%LOCALAPPDATA%\CadAI\WebView2`（别污染 CAD 目录）；
 2. `WebView2Loader.dll` 必须在插件根目录，且用 `SetDllImportResolver`（net8）/ `SetDllDirectory`（net472）
    接管 —— CAD 是宿主进程，原生库探测不看插件的 `runtimes\` 目录；
-3. **失败必须可见**：初始化失败、导航失败、12 秒未完成，统一走 `Fail()`，在面板上显示红字 + 地址 + 原因。
+3. **失败必须可见**：初始化失败、导航失败、30 秒未完成，统一走 `Fail()`，在面板上显示红字 + 地址 + 原因。
    白板 = 无从排查。
+   **但超时不是终局**：冷启动实测可超过 60 秒（内存紧张时更久），`NavigationCompleted` 成功时要走
+   `Recover()` 撤掉红字、恢复页面——否则「页面其实已经加载好，用户却永远对着一条不成立的报错」。
 
 `AllowExternalDrop=true` 只给 JS `File` 对象，**拿不到路径**；要路径只能走原生对话框
 （📄/📁 按钮 + `WebMessageReceived` 回传）。
