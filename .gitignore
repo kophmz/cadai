@@ -12,6 +12,9 @@ _archive/
 _tmp/
 *.bak
 
+# ============ 真实图纸审计产物（含业务文件名，不外传）============
+reports/
+
 # ============ 绝不能提交：含 API Key / 运行期令牌 ============
 **/users/config.json
 **/users/runtime.json
