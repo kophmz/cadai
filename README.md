@@ -3,7 +3,7 @@
 在 AutoCAD 里用自然语言读写图纸：查实体、做统计、批量绘制、移动/旋转/缩放、改图层颜色、删除、撤销。
 
 - 面板直接停靠在 CAD 里，不用切窗口
-- 34 个工具，读、算、改、画、审都有
+- 36 个工具，读、算、改、画、审都有
 - 写操作默认先预览，批量改动全成或全不写
 - 支持 DeepSeek / 通义千问 / 智谱 / 混元 / MiniMax / Kimi，也可自定义
 
@@ -104,65 +104,82 @@ dotnet build src\CadAi.Acad\CadAi.Acad.csproj -c Release -t:Rebuild -f net8.0-wi
 
 ---
 
-## 工具清单
+## 功能清单（36 个工具）
 
-**读 / 量算**
+以下按 `src/CadAi.Core/Web/tools.json` 的实际 schema 逐项核对。
 
-| 工具 | 说明 |
+**图纸信息与量算**
+
+| 工具 | 功能 |
 |---|---|
-| `get_drawing_info` | 文件、单位、实体数、图层、块、选择集 |
-| `get_selected_entities` | 用户说「这些/选中的」时先调它 |
-| `find_entities` | 至少给一个过滤条件，上限 200 |
-| `query_entity` | 单个实体全量属性 |
-| `get_entities_stats` | 一次遍历聚合，支持按 XData 分组 |
-| `measure` | 汇总长度/面积，或两点距离、dx/dy、方位角 |
-| `list_raster_images` | 光栅图元数据 |
-| `show_raster_image` | 读像素交给视觉模型，单轮最多 3 张 |
-| `capture_view` | 虚拟打印当前视图为 PNG |
-| `zoom_to` | 按 handle / extents / 中心点设视图 |
+| `get_drawing_info` | 图纸概览：文件名、单位、实体总数与分类、图层（颜色/开关/冻结/锁定）、块定义、当前选择集 |
+| `get_layouts` | 列出所有布局及视口真实参数：纸面尺寸、视口数、各视口 center/width/height/custom_scale |
+| `get_selected_entities` | 取用户当前在 CAD 里选中的实体（handle/type/layer/color/extents） |
+| `find_entities` | 按图层/类型/颜色/文字/块名/XData 搜实体，条件 AND，上限 200 |
+| `query_entity` | 按 handle 查单个实体全部属性与几何：端点/长度/圆心半径/顶点/面积/文字/块属性/填充图案 |
+| `get_entities_stats` | 一次性遍历聚合：按类型计数、面积总和/均值/最大/最小；只给 `xdata_app` 时按 XData 值分组 |
+| `measure` | 按 handles 汇总数量/总长度/总面积；或给两点返回距离、dx/dy、方位角 |
+| `list_raster_images` | 列出插入的光栅图：handle、文件名、源路径、像素尺寸、插入点、旋转缩放 |
+| `show_raster_image` | 读光栅图像素交视觉模型，看清图里文字/图形/颜色；单轮最多 3 张 |
+| `capture_view` | 把图纸虚拟打印成 PNG 交视觉模型，用于核对版式、标注与渲染效果 |
+| `zoom_to` | 按 handle / extents / 中心点+高度设视图，改完图让用户看到结果 |
 
-**文件**：`read_file`、`write_file`、`list_files`，白名单 + 先预览后确认。
+**文件读写**
 
-**写入**
-
-| 工具 | 说明 |
+| 工具 | 功能 |
 |---|---|
-| `transform_entities` | move / copy / rotate / scale / set_layer / set_color / set_linetype / mirror / offset；offset 传 `distance`，正负定方向，原对象保留、新曲线回 `new_handles` |
-| `draw_entities` | 批量 line / polyline / circle / arc / text / table |
-| `replace_text` | 默认只预览，写入需 `dry_run=false` + `confirm=true` |
-| `delete_entity` | 必须 `confirm=true` |
-| `undo` | 撤销 CadAI 自己的写入 |
+| `read_file` | 读本机文本、xlsx/xlsm（可指定 sheet）、图片交视觉模型；默认图纸目录，其他目录弹确认 |
+| `write_file` | 写 UTF-8 文本；默认只预览，`confirm=true` 落盘；已存在须显式 `overwrite` 或 `append` |
+| `list_files` | 列目录文件与子目录，配合 `read_file` 用 |
+
+**写入与编辑**
+
+| 工具 | 功能 |
+|---|---|
+| `transform_entities` | 一批实体做 `move/copy/rotate/scale/set_layer/set_color/set_linetype/mirror/offset`。`offset` 传 `distance`，正负定方向，原对象保留、新曲线回 `new_handles`；`mirror` 给 `mirror_line` 或 `axis`+`base_point`，`copy:true` 保留原件 |
+| `draw_entities` | 批量画 line / polyline（bulges 圆弧段）/ circle / arc / text / mtext / point / table，可指定图层与线型 |
+| `replace_text` | 批量替换 TEXT/MTEXT/块属性；默认精确匹配，`substring=true` 子串；默认只预览 |
+| `delete_entity` | 删指定 handle，必须 `confirm=true` |
+| `undo` | 撤销 CadAI 自己做过的最近 N 步写入（账本回放，不是 CAD 原生撤销） |
 
 **图纸级**
 
-| 工具 | 说明 |
+| 工具 | 功能 |
 |---|---|
-| `new_drawing` | 已存在会拒绝，覆盖需 `overwrite=true` + `confirm=true` |
-| `open_drawing` | 已打开只切图，`readonly=true` 只读打开 |
-| `save_drawing` | 默认预览，`confirm=true` 才落盘 |
-| `close_drawing` | 必须给 `path` 或 `discard=true` |
+| `new_drawing` | 新建空图并切为当前图，可用模板或直接落 `path`；已存在须 `overwrite=true`+`confirm=true` |
+| `open_drawing` | 打开 .dwg 并切为当前图；已打开只切换，`readonly=true` 只读打开 |
+| `save_drawing` | 保存当前图，不传 `path` 存回原文件；默认预览，`confirm=true` 才落盘 |
+| `close_drawing` | 关当前图，必须给 `path` 先另存或 `discard=true` 丢弃修改 |
 
-**维护 / 校验**
+**维护与校验**
 
-| 工具 | 说明 |
+| 工具 | 功能 |
 |---|---|
-| `set_units` | 只改 INSUNITS，不动几何 |
-| `purge_unused` | 默认只回候选数量，`confirm=true` 才清 |
-| `set_layer_state` | 开关、冻结、锁定；当前层/0 层/Defpoints 跳过 |
-| `check_drawing` | 只读自检 10 项，改完必须调 |
-| `apply_ops` | 原子批，全成或全不写，默认 dry-run |
-| `get_text_styles` | 列出文字样式，标出本机缺失的字体 |
-| `set_style_font` | 改文字样式字体，默认只预览 |
+| `set_units` | 设 INSUNITS，只改单位标记不动几何 |
+| `purge_unused` | 清未使用的块/图层/文字样式/标注样式/线型，不碰几何；默认只回候选数，`confirm=true` 才清 |
+| `set_layer_state` | 批量开关/冻结/锁定图层，支持 `except` 排除 |
+| `check_drawing` | 只读自检：空文字、退化几何、丢块、代理对象、图层异常、缺字体、单位未定义等；可按 `requirements` 验收，改完图必须调 |
+| `inspect` | `snapshot` 建改动基线落文件、`bounds` 看整体及分层范围、`diff` 对比基线给出增删改 |
+| `apply_ops` | 原子批：多个写操作同一事务执行，任一失败整批回滚；默认 `dry_run=true` 只回计划 |
+| `get_text_styles` | 列出所有文字样式及主字体/大字体文件名 |
+| `set_style_font` | 改文字样式字体（天正锁死的字体也能改），默认只预览 |
 
 **坐标与拾取**
 
-| 工具 | 说明 |
+| 工具 | 功能 |
 |---|---|
-| `compute_points` | 轴网求交、对象取点、两点等分，返回坐标串 |
-| `annotate_coordinate` | 批量标建筑/测量坐标 |
-| `pick` | 算不出位置时让用户点或框选 |
+| `compute_points` | 按点、handle 几何、轴网相交、两点等分算出精确坐标，返回 `points` / `args_strings` / `deltas` |
+| `annotate_coordinate` | 批量标建筑/测量坐标，无需人工点选，自动画圆点+引线+文字 |
+| `pick` | 算不出位置时让用户点、框选或拉范围：`point` / `selection` / `window` |
 
 命令行坐标按当前 UCS 解析，非世界 UCS 的图要传 `wcs=true`。
+
+**流程模板（skill）**
+
+| 工具 | 功能 |
+|---|---|
+| `list_skills` | 列出本机可用的流程模板 |
+| `load_skill` | 按名称读取某个 skill 的完整步骤，用前先 `list_skills` 或看 system prompt 的目录 |
 
 ---
 
