@@ -127,7 +127,7 @@ dotnet build src\CadAi.Acad\CadAi.Acad.csproj -c Release -t:Rebuild -f net8.0-wi
 
 | 工具 | 说明 |
 |---|---|
-| `transform_entities` | move / copy / rotate / scale / set_layer / set_color |
+| `transform_entities` | move / copy / rotate / scale / set_layer / set_color / set_linetype / mirror / offset；offset 传 `distance`，正负定方向，原对象保留、新曲线回 `new_handles` |
 | `draw_entities` | 批量 line / polyline / circle / arc / text / table |
 | `replace_text` | 默认只预览，写入需 `dry_run=false` + `confirm=true` |
 | `delete_entity` | 必须 `confirm=true` |
