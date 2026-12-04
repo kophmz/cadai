@@ -42,12 +42,10 @@ if errorlevel 1 goto :fail
 rem declare only the components that exist, so AutoCAD never looks for a missing module
 powershell -NoProfile -ExecutionPolicy Bypass -File "docs\make-packagecontents.ps1" -Dist "dist" -Out "release\CADAI\PackageContents.xml"
 
-rem Sanity check: no API key must leak into the package
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$m = Get-ChildItem -Recurse -File 'release\CADAI' | Select-String -Pattern 'sk-[A-Za-z0-9]{24,}' -List; if ($m) { Write-Host '[WARN] possible key in:'; $m | ForEach-Object { $_.Path } } else { Write-Host '[OK] no API key in package' }"
-
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "Compress-Archive -Path 'release\CADAI' -DestinationPath 'release\CADAI.zip' -Force"
+rem Zip is for sharing: stash live user data (api key / token / memory) first,
+rem fail hard if a key still shows up, then restore. See docs\package-zip.ps1.
+powershell -NoProfile -ExecutionPolicy Bypass -File "docs\package-zip.ps1" -Root "release\CADAI" -Zip "release\CADAI.zip"
+if errorlevel 1 goto :fail
 
 echo.
 echo === OK ===
