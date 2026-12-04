@@ -18,12 +18,12 @@
    没有的话，面板会是白板（可用 AIWEB 降级到系统浏览器）
    下载：微软官网搜 "WebView2 Runtime"
 
-3. 把整个 CADAI 文件夹放到固定位置，例如 D:\CadAI
+3. 把整个 CADAI 文件夹放到固定位置，例如 <安装目录>
    里面应该是这样：
-   D:\CadAI\PackageContents.xml
-   D:\CadAI\net472-acad2015-2024\CadAi.Acad.dll      ← 2015 ~ 2024 用这个
-   D:\CadAI\net8-acad2025-2027\CadAi.Acad.dll        ← 2025 ~ 2027 用这个
-   D:\CadAI\users\                                    ← 数据根（配置/skill/记忆）
+   <安装目录>\PackageContents.xml
+   <安装目录>\net472-acad2015-2024\CadAi.Acad.dll      ← 2015 ~ 2024 用这个
+   <安装目录>\net8-acad2025-2027\CadAi.Acad.dll        ← 2025 ~ 2027 用这个
+   <安装目录>\users\                                    ← 数据根（配置/skill/记忆）
 
    只有两个版本目录，不是每一年一个。原因见第六节。
    两个包都是 x64，32 位 AutoCAD 加载不了。
@@ -33,9 +33,9 @@
    换机器拷走就能用（前提是别把 users\ 删了）。
    这个目录一旦不在原位，配置就找不到，等于回到出厂状态。
 
-4. 把 D:\CadAI 加入受信任位置（否则 NETLOAD 会被拦截）
+4. 把 <安装目录> 加入受信任位置（否则 NETLOAD 会被拦截）
    AutoCAD 命令行：OPTIONS
-   -> 文件 -> 受信任的位置 -> 添加 -> D:/CadAI
+   -> 文件 -> 受信任的位置 -> 添加 -> <安装目录>
    （只做一次，会存在当前用户配置里）
 
 
@@ -56,7 +56,7 @@
    然后选上面那个 dll。
 
    也可以用脚本一次到位（把路径换成你的实际位置）：
-     (command "_.NETLOAD" "D:/CadAI/net472/CadAi.Acad.dll")
+     (command "_.NETLOAD" "<安装目录>/net472/CadAi.Acad.dll")
 
 3. 命令行出现下面这行才算成功：
    [CadAI] 已加载 v1.0.0.0 (build MM-dd HH:mm)，服务地址 http://127.0.0.1:xxxxx/chat.html
@@ -95,7 +95,7 @@ TRUSTEDPATHS 也不需要配置（ApplicationPlugins 目录默认受信任）。
      %APPDATA%\Autodesk\AutoCAD 2024\R24.3\chs\Support\acaddoc.lsp
 
 2. 加入（路径换成你的实际位置，版本按年份选 net472-acad2015-2024 或 net8-acad2025-2027）：
-     (command "_.NETLOAD" "D:/CadAI/net472/CadAi.Acad.dll")
+     (command "_.NETLOAD" "<安装目录>/net472/CadAi.Acad.dll")
 
 3. 重启 CAD。
    注意：acaddoc.lsp 是"每打开一张图"触发一次，重复 NETLOAD 是无害的

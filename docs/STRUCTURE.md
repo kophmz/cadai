@@ -85,7 +85,7 @@ dist\net472-acad2015-2024\
 
 ### 部署三步
 
-1. 把**对应版本**的目录拷到目标机，例如 `D:\Tools\CadAi\net472-acad2015-2024\`（2015~2024）或 `D:\Tools\CadAi\net8-acad2025-2027\`（2025~2027）
+1. 把**对应版本**的目录拷到目标机，例如 `<安装目录>\net472-acad2015-2024\`（2015~2024）或 `<安装目录>\net8-acad2025-2027\`（2025~2027）
 2. AutoCAD 里执行 `TRUSTEDPATHS`，加入该目录（`SECURELOAD=1` 时必须）
 3. `NETLOAD` → 选该目录下的 `CadAi.Acad.dll` → `AICHAT`
 
@@ -135,7 +135,7 @@ dist\net472-acad2015-2024\
 ## 四、源码目录（开发侧，不分发）
 
 ```
-D:\workbuddy\CADAI\CADAI\
+<工程根>\
 ├─ build.cmd                 一键编译两个包 → dist\{net472,core}
 ├─ package.cmd               编译 + 组装 release\CADAI + 打 zip
 ├─ cadai.md                  原始设计文档

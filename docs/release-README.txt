@@ -37,18 +37,18 @@ CadAi —— AutoCAD AI 助手
   它不往 C 盘复制任何东西，只在下面这个位置建一个目录联接（一块指路牌）：
 
       %APPDATA%\Autodesk\ApplicationPlugins\CadAI.bundle
-        └─ 联接 ─→ D:\Tools\CADAI      （就是你解压出来的这个文件夹）
+        └─ 联接 ─→ <安装目录>      （就是你解压出来的这个文件夹）
 
   重启 AutoCAD 即自动加载，不需要 NETLOAD，也不用配 TRUSTEDPATHS
   （ApplicationPlugins 目录默认受信任）。
 
   插件和全部数据都留在你解压的那个文件夹里，C 盘除了这块指路牌什么都没有：
 
-      D:\Tools\CADAI\net472-acad2015-2024\   AutoCAD 2015 ~ 2024 的程序集
-      D:\Tools\CADAI\net8-acad2025-2027\     AutoCAD 2025 ~ 2027 的程序集
-      D:\Tools\CADAI\users\config.json       配置和 API Key
-      D:\Tools\CADAI\users\skills\           流程模板
-      D:\Tools\CADAI\users\memory.md         长期记忆
+      <安装目录>\net472-acad2015-2024\   AutoCAD 2015 ~ 2024 的程序集
+      <安装目录>\net8-acad2025-2027\     AutoCAD 2025 ~ 2027 的程序集
+      <安装目录>\users\config.json       配置和 API Key
+      <安装目录>\users\skills\           流程模板
+      <安装目录>\users\memory.md         长期记忆
 
   换机器：整个文件夹拷过去，双击一次 install-autoload.bat，填过的 Key 都在。
 
@@ -84,10 +84,10 @@ CadAi —— AutoCAD AI 助手
 方式 B：手动 NETLOAD（临时试用）
 
 1. 把整个 CADAI 文件夹拷到本机，例如：
-      D:\Tools\CADAI
+      <安装目录>
 
 2. 打开 AutoCAD，命令行输入 TRUSTEDPATHS，
-   把对应版本的目录加进去（例如 D:\Tools\CADAI\2024），保存。
+   把对应版本的目录加进去（例如 <安装目录>\2024），保存。
 
    如果 SECURELOAD 为 1，这一步必须做，否则 NETLOAD 会被拒绝。
    临时验证也可以把 SECURELOAD 设为 0，但不建议长期这样。
@@ -177,7 +177,7 @@ net8-acad2025-2027）的上一级。数据根判定按顺序，命中即停：
 拷进 users\，省得你重填 Key；之后再也不碰。
 
 想强制指定数据目录（优先级最高）：
-   setx CADAI_DATA_DIR "D://我的数据//CadAI"
+   setx CADAI_DATA_DIR "D:/MyData/CadAI"
    重开 CAD 生效。
 
 面板「设置」最下面会显示当前生效的配置文件路径 + 数据目录，
@@ -236,14 +236,14 @@ net8-acad2025-2027）的上一级。数据根判定按顺序，命中即停：
 【方式二：直接给路径】
 不用拖，直接把路径写在提问里，例如：
 
-   读一下 E:\项目\2024\料表.csv，统计每种规格的数量
-   D:\datas\config.json 里超时是多少
+   读一下 D:/drawings/料表.csv，统计每种规格的数量
+   D:/data/config.json 里超时是多少
 
 AI 会调用 read_file 去读。规则：
    - 当前图纸所在目录默认允许
    - 其他目录会弹一次确认框，同意后本次 CAD 会话都记住
    - 文件内容会发送到你配置的模型服务，弹框里会明确提示
-   - 目录太多时也可以先问"看看 E:\项目 里有什么"
+   - 目录太多时也可以先问"看看 D:/drawings 里有什么"
 
 【写文件】
 AI 也可以写，但走"先预览、再确认"：
