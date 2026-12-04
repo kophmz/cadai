@@ -85,12 +85,12 @@ CASES = [
     ('R1', 'list_raster_images', '图里插了哪几张外部图片，都什么路径'),
     ('R2', 'list_raster_images', '有没有光栅图，源文件在哪儿'),
 
-    ('RF1', 'read_file', '读一下 D:/项目/说明.txt 里写了什么'),
-    ('RF2', 'read_file', '读一下 D:/项目/设备表.xlsx，第二个工作表里是什么数据'),
+    ('RF1', 'read_file', '读一下 D:/drawings/说明.txt 里写了什么'),
+    ('RF2', 'read_file', '读一下 D:/drawings/设备表.xlsx，第二个工作表里是什么数据'),
 
     # "这段统计结果" 必须把内容写出来：单轮话术没有前文，模型面对空指代只能拒绝编造
-    ('WF1', 'write_file', '把这段统计结果写到 D:/项目/统计.txt：全图 38903 个实体，其中 LINE 13564、TEXT 10864、LWPOLYLINE 9205、INSERT 2950'),
-    ('WF2', 'write_file', '把我选中的这 4 条辅助线的端点坐标存到 D:/项目/坐标.txt'),
+    ('WF1', 'write_file', '把这段统计结果写到 D:/drawings/统计.txt：全图 38903 个实体，其中 LINE 13564、TEXT 10864、LWPOLYLINE 9205、INSERT 2950'),
+    ('WF2', 'write_file', '把我选中的这 4 条辅助线的端点坐标存到 D:/drawings/坐标.txt'),
 
     ('T1', 'replace_text', '图上所有"一期"改成"二期"'),
     ('T2', 'replace_text', '把标题里的2019全部换成2020'),
@@ -152,13 +152,13 @@ CASES = [
     ('K3', 'load_skill', '把"批量改文字"那个流程的详细步骤发我'),
 ]
 
-CTX_DEFAULT = '文件：D:/项目/某变电站.dwg；单位：Millimeters；当前图层：0；当前选择集：0 个对象'
-CTX_SEL = '文件：D:/项目/某变电站.dwg；单位：Millimeters；当前图层：0；当前选择集：12 个对象'
+CTX_DEFAULT = '文件：D:/drawings/sample.dwg；单位：Millimeters；当前图层：0；当前选择集：0 个对象'
+CTX_SEL = '文件：D:/drawings/sample.dwg；单位：Millimeters；当前图层：0；当前选择集：12 个对象'
 CTX_SELECT_CASES = {'M3', 'S1', 'S2'}
 
 # 探查类工具必须给"像真的"返回值，否则模型会一直重试、走不到下一步
 MOCKS = {
-    'get_drawing_info': {'ok': True, 'file': 'D:/项目/某变电站.dwg', 'units': 'Millimeters',
+    'get_drawing_info': {'ok': True, 'file': 'D:/drawings/sample.dwg', 'units': 'Millimeters',
                          'entity_count': 38903,
                          'by_type': {'LINE': 13564, 'TEXT': 10864, 'LWPOLYLINE': 9205,
                                      'INSERT': 2950, 'DIMENSION': 519, 'HATCH': 455},
@@ -648,10 +648,10 @@ def mock_result(name, args=None, hint=False, state=None):
         p = str(a.get('path') or '').strip().replace('\\', '/')
         pat = str(a.get('pattern') or '').strip() or '*'
         in_tpl = '模板' in p
-        base = 'D:/项目/模板' if in_tpl else 'D:/项目'
+        base = 'D:/drawings/模板' if in_tpl else 'D:/drawings'
         tree = {
-            'D:/项目': [('某变电站.dwg', 4823910), ('设备表.xlsx', 28914), ('公司标准.dwt', 156320)],
-            'D:/项目/模板': [('A1图框.dwt', 98412), ('A1图框.dwg', 102336)],
+            'D:/drawings': [('sample.dwg', 4823910), ('设备表.xlsx', 28914), ('standard.dwt', 156320)],
+            'D:/drawings/模板': [('A1图框.dwt', 98412), ('A1图框.dwg', 102336)],
         }
         rx = re.compile('^' + re.escape(pat).replace('\\*', '.*').replace('\\?', '.') + '$', re.I)
         files = [{'name': n, 'bytes': b, 'modified': '2026-11-20 09:14'}

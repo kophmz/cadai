@@ -11,7 +11,7 @@ delegate_batch.py —— 主代理把活交给 CadAI 子代理，自己只做编
 所以既能拿到结果，也能看出它到底干了什么、有没有偷懒。
 
 用法：
-    python tools/delegate_batch.py --port 7397 --src "C:/Users/humin/OneDrive/图片" --work delegated
+    python tools/delegate_batch.py --port 7397 --src "D:/drawings" --work delegated
 """
 
 from __future__ import annotations

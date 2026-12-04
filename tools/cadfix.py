@@ -13,7 +13,7 @@ cadfix.py —— 无头批量修复（accoreconsole），只在副本上动手�
 原件仍然完好。
 
 用法：
-    python tools/cadfix.py "C:/Users/humin/OneDrive/图片" --outdir fixed --jobs 3
+    python tools/cadfix.py "D:/drawings" --outdir fixed --jobs 3
 """
 
 from __future__ import annotations

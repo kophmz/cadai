@@ -1150,7 +1150,7 @@
                 },
                 "desc": {
                   "type": "string",
-                  "description": "人读的说明，如「每基杆塔都要有塔号」"
+                  "description": "人读的说明，如「每个图层都要命名」"
                 },
                 "kind": {
                   "type": "string",

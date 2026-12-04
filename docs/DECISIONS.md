@@ -123,7 +123,7 @@
 | 11-25 | 镜像是硬缺口，手算会产反字/弧角反转（11-24） | **可做**，新增 `op:"mirror"` 走 `Matrix3d.Mirroring` | 原判断建立在「用负 scale 做镜像」的前提上；`TransformBy` 不经过 `:81` 的 `f<=0` 校验 |
 | 11-25 | `transform_entities` 部分失败 = "半成品风险"（11-24） | **7 个批量工具的失败信号被全局判据漏认**，前端打绿勾 | `grep '\["failed"\]'` 7 处 + `StepTitles.Failed()` 只认 `error`/`status` |
 | 11-25 | `read_file` 解压膨胀"未核实"（11-24） | **已坐实**：212:1 / 30.9MB 照读不误 | 构造 xlsx 实测，2.09 秒返回 |
-| 11-25 | kind 按行业命名（11-24 的 D1 二选一，含我 11-25 上午的「按输电线路定」） | **按运算类型正交，行业语义放参数与模板** | IDS 1.0 把规格拆成 applicability + requirements，kind 是运算不是行业 |
+| 11-25 | kind 按行业命名（11-24 的 D1 二选一） | **按运算类型正交，行业语义放参数与模板** | IDS 1.0 把规格拆成 applicability + requirements，kind 是运算不是行业 |
 | 11-25 | 批量工具补 `partial` 三态、不整批回滚（11-25 上午） | **改 atomic**：失败整批回滚 + 逐项结果 | 行业判据「半改 = 无效业务状态」；`apply_ops` 本来就 atomic，两套语义并存更糟。落地 `5cad71a` |
 | 11-25 | 「偏移只有多段线是真缺口」（11-24） | **全部 Curve 都能偏移** | `Curve.GetOffsetCurves` 本来就支持 LINE/ARC/CIRCLE/POLYLINE/SPLINE/ELLIPSE。落地 `4560f48` |
 | 11-25 | 镜像会让文字反字、需按类型特殊处理（11-24 推测） | **实测不反**，不需特殊处理 | 镜像后 DBText 仍水平正向（extents 113×20.7 与 6 字符 × 字高 20 吻合）；截图里的竖排是 `capture_view` 的 `rotation_deg=90` |
