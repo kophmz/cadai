@@ -199,8 +199,19 @@ namespace CadAi.Core
         /// </summary>
         public string api_token = "";
 
-        /// <summary>CAD 启动后第一次激活文档时，自动把 AI 面板停靠出来。</summary>
-        public bool auto_open_panel = true;
+        /// <summary>
+        /// CAD 启动后第一次激活文档时，自动把 AI 面板停靠出来。
+        /// 默认关：WebView2 冷启动可能超过 30 秒，启动阶段弹面板会让人干等。
+        /// 需要时按 AICHAT 打开即可。
+        /// </summary>
+        public bool auto_open_panel = false;
+
+        /// <summary>
+        /// 后台预热：不显示面板的前提下，提前把 WebView2 和页面建好，
+        /// 让首次 AICHAT 秒开。代价是多占一份面板内存（约 300MB）。
+        /// 默认关；内存紧张或不用面板时保持关闭。
+        /// </summary>
+        public bool prewarm_panel = false;
 
         /// <summary>
         /// 透传到请求体的额外参数（JSON 字符串，可为空）。

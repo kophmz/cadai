@@ -26,15 +26,18 @@ namespace CadAi.Acad
         private static PaletteSet _palette;
         private static WebView2 _web;
         private static TextBox _errorBox;
+        private static TextBox _noticeBox;
         private static string _currentUrl;
         private static string _lastError;
         private static bool _reloadTried;
         private static bool _webReady;
         private static bool _failed;
+        private static bool _notice;
+        private static bool _quiet;
 
         // 冷启动实测可超过 60 秒（内存紧张时更久）：阈值只用来"尽快告知"，
         // 真正的失败仍然由初始化/导航回调判定。超时后页面若加载成功会自动恢复。
-        private const int InitTimeoutMs = 30000;
+        private const int InitTimeoutMs = 60000;
 
         /// <summary>最近一次面板错误，供 AIDIAG 输出。</summary>
         public static string LastError
@@ -126,11 +129,13 @@ namespace CadAi.Acad
                 _palette = null;
                 _web = null;
                 _errorBox = null;
+                _noticeBox = null;
                 _lastError = null;   // 重建即重新开始，别让 AIDIAG 一直报上一条旧错误
                 _failed = false;
+                _notice = false;
                 _webReady = false;
                 _reloadTried = false;
-                Create(url, dark);
+                Create(url, dark, true);
             }
             else if (!string.Equals(_currentUrl, url, StringComparison.OrdinalIgnoreCase) && _web != null)
             {
@@ -140,6 +145,31 @@ namespace CadAi.Acad
 
             _palette.Visible = true;
             try { _palette.Activate(0); } catch { }
+        }
+
+        /// <summary>
+        /// 预热：面板建好但先不显示，让 WebView2 在后台把浏览器进程和页面启动完，
+        /// 之后 AICHAT 只是把窗口显示出来。
+        /// 返回 false 表示已有面板或在预热中，不做任何事。
+        /// </summary>
+        public static bool Prewarm(string url, bool dark)
+        {
+            if (_palette != null) return false;
+
+            _quiet = true;   // 预热失败不弹红字、不打扰，等用户真正打开时再按正常路径重建
+            try
+            {
+                Create(url, dark, false);
+                return _palette != null;
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                _quiet = false;
+            }
         }
 
         public static void Hide()
@@ -155,9 +185,13 @@ namespace CadAi.Acad
             _currentUrl = null;
         }
 
-        private static void Create(string url, bool dark)
+        private static void Create(string url, bool dark, bool visible)
         {
             _currentUrl = url;
+            _webReady = false;
+            _failed = false;
+            _notice = false;
+            _reloadTried = false;
 
             var ps = new PaletteSet("CadAI", "CADAI", PaletteGuid)
             {
@@ -328,25 +362,65 @@ namespace CadAi.Acad
                 }
             }
 
-            ps.Visible = true;
-            if (web != null) FocusWeb(host, web);
+            if (visible)
+            {
+                ps.Visible = true;
+                if (web != null) FocusWeb(host, web);
+            }
 
-            // 初始化既没成功也没失败（浏览器进程起不来）时会一直白板，
-            // 这里用看门狗把它变成一条明确的提示。
-            // 注意：冷启动实测可超过 60 秒，超时 ≠ 失败——页面仍在后台加载，
-            // 加载成功会走 Recover() 自动撤掉提示，所以这里不做不可逆处理。
-            if (web != null && !_webReady && !_failed)
+            // 初始化既没成功也没失败（浏览器进程起不来）时会一直白板。
+            // 看门狗只在面板真正显示时才开：预热场景本来就不显示，超时提示没意义。
+            // 超时 ≠ 失败——页面可能仍在后台加载，成功会走 Recover() 撤掉提示。
+            if (visible && web != null && !_webReady && !_failed)
             {
                 watchdog = new Timer { Interval = InitTimeoutMs };
                 watchdog.Tick += (s, e) =>
                 {
                     try { watchdog.Stop(); watchdog.Dispose(); } catch { }
                     if (_webReady || _failed) return;
-                    Fail(host, web, url, "WebView2 启动较慢（已等待 " + (InitTimeoutMs / 1000) + " 秒）。"
-                        + "通常是首次冷启动或内存紧张；页面仍在后台加载，成功后会立即自动恢复。");
+                    Notice(host, web, url, "界面启动中…（已等待 " + (InitTimeoutMs / 1000) + " 秒）");
                 };
                 watchdog.Start();
             }
+        }
+
+        /// <summary>
+        /// 温和提示：给"还没好但没出错"的情况用（冷启动慢）。
+        /// 与 Fail 的区别是不报错、不列排查步骤、不用红字，
+        /// 页面一加载成功就由 Recover() 自动撤掉。
+        /// </summary>
+        private static void Notice(Panel host, WebView2 web, string url, string message)
+        {
+            if (_failed || _notice) return;
+            _notice = true;
+
+            try { if (web != null) web.Visible = false; } catch { }
+
+            try
+            {
+                if (_noticeBox == null || _noticeBox.IsDisposed)
+                {
+                    _noticeBox = new TextBox
+                    {
+                        Multiline = true,
+                        ReadOnly = true,
+                        Dock = DockStyle.Fill,
+                        BorderStyle = BorderStyle.None,
+                        ScrollBars = ScrollBars.None,
+                        BackColor = Color.White,
+                        ForeColor = Color.FromArgb(110, 110, 110),
+                        Font = new Font("Microsoft YaHei UI", 9f)
+                    };
+                    host.Controls.Add(_noticeBox);
+                }
+
+                _noticeBox.Text = message + "\r\n\r\n"
+                     + "首次启动或内存紧张时会慢一些，页面仍在后台加载，好了会自动显示，不用处理。\r\n\r\n"
+                     + "急着用可以先执行 AIWEB，在系统浏览器里打开同一套界面：\r\n" + url;
+
+                _noticeBox.BringToFront();
+            }
+            catch { }
         }
 
         /// <summary>
@@ -402,8 +476,18 @@ namespace CadAi.Acad
         /// </summary>
         private static void Fail(Panel host, WebView2 web, string url, string message)
         {
+            // 预热期间失败：只记下来，不弹框不打扰。用户真按 AICHAT 时
+            // Show() 会因为 _failed 重建面板，那时才按正常路径报错。
+            if (_quiet)
+            {
+                _failed = true;
+                _lastError = message;
+                return;
+            }
+
             if (_failed) return;
             _failed = true;
+            _notice = false;
             _lastError = message;
             try { if (web != null) web.Visible = false; } catch { }
 
@@ -452,21 +536,14 @@ namespace CadAi.Acad
         /// </summary>
         private static void Recover(Panel host, WebView2 web, string reason)
         {
-            if (!_failed) return;
+            if (!_failed && !_notice) return;
 
             _failed = false;
+            _notice = false;
             _lastError = null;
 
-            try
-            {
-                if (_errorBox != null && !_errorBox.IsDisposed)
-                {
-                    if (host != null && host.Controls.Contains(_errorBox)) host.Controls.Remove(_errorBox);
-                    _errorBox.Dispose();
-                }
-            }
-            catch { }
-            _errorBox = null;
+            ClearBox(host, ref _errorBox);
+            ClearBox(host, ref _noticeBox);
 
             try { if (web != null) web.Visible = true; } catch { }
 
@@ -476,6 +553,21 @@ namespace CadAi.Acad
                 if (doc != null) doc.Editor.WriteMessage("\n[CadAI] 面板已恢复（" + reason + "）。\n");
             }
             catch { }
+        }
+
+        /// <summary>把提示框从容器里摘掉并释放。</summary>
+        private static void ClearBox(Control host, ref TextBox box)
+        {
+            try
+            {
+                if (box != null && !box.IsDisposed)
+                {
+                    if (host != null && host.Controls.Contains(box)) host.Controls.Remove(box);
+                    box.Dispose();
+                }
+            }
+            catch { }
+            box = null;
         }
 
         /// <summary>

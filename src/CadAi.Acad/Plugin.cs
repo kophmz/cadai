@@ -62,10 +62,26 @@ namespace CadAi.Acad
             try
             {
                 var cfg = AppConfig.Load();
-                if (!cfg.auto_open_panel) return;
                 if (string.Equals(cfg.ui_mode, "browser", StringComparison.OrdinalIgnoreCase)) return;
                 if (!PaletteHost.IsRuntimeAvailable()) return;
-                PaletteHost.Show(CadHost.Start(), IsDarkTheme());
+
+                if (cfg.auto_open_panel)
+                {
+                    PaletteHost.Show(CadHost.Start(), IsDarkTheme());
+                    return;
+                }
+
+                // 不自动弹面板（默认）。可选预热：延迟 15 秒再建，避开 CAD 启动高峰，
+                // 建好但不显示，之后 AICHAT 只是把窗口亮出来。
+                if (!cfg.prewarm_panel) return;
+
+                var timer = new System.Windows.Forms.Timer { Interval = 15000 };
+                timer.Tick += (s2, e2) =>
+                {
+                    try { timer.Stop(); timer.Dispose(); } catch { }
+                    try { PaletteHost.Prewarm(CadHost.Start(), IsDarkTheme()); } catch { }
+                };
+                timer.Start();
             }
             catch { }
         }
