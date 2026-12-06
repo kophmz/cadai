@@ -45,6 +45,27 @@
   {
     "type": "function",
     "function": {
+      "name": "list_system_variables",
+      "description": "只读查询系统变量。不传 names 返回默认组：LTSCALE / DIMSCALE / PSLTSCALE / MSLTSCALE / CANNOSCALE / LWDISPLAY / PDMODE。出图比例、线型显示、点样式不对时先查这里。不附建议值——比例是否合适要结合 get_layouts 的视口比例自己判断。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "要查的变量名（只支持默认组这 7 个）；不传=全部 7 个。"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "查询系统变量"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "get_selected_entities",
       "description": "获取用户在 AutoCAD 中『当前已选中』的实体列表（handle/type/layer/color/extents）。当用户说『这些』『选中的』『我框的』时，必须第一时间调用本工具，绝不臆造 handle。",
       "parameters": {

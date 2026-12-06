@@ -56,6 +56,7 @@ namespace CadAi.Harness
                     case "find_entities": return Find(a);
                     case "query_entity": return Query(a);
                     case "get_entities_stats": return Stats(a);
+                    case "list_system_variables": return SysVars(a);
                     case "measure": return Measure(a);
                     case "list_raster_images": return ListRaster();
                     case "show_raster_image": return ShowRaster(a);
@@ -165,9 +166,34 @@ namespace CadAi.Harness
             }.ToString(Formatting.None);
         }
 
-        private string Transform(JObject a)
+        private string SysVars(JObject a)
         {
-            var handles = (a["handles"] as JArray)?.Select(t => t.ToString()).ToList() ?? new List<string>();
+            var defaults = new[] { "LTSCALE", "DIMSCALE", "PSLTSCALE", "MSLTSCALE", "CANNOSCALE", "LWDISPLAY", "PDMODE" };
+            var req = (a["names"] as JArray)
+                ?.Select(t => t.ToString().Trim().ToUpperInvariant())
+                .Where(s => s.Length > 0).ToList();
+            var list = (req != null && req.Count > 0) ? req : defaults.ToList();
+
+            var items = new JArray();
+            foreach (var n in list)
+            {
+                JToken v;
+                if (n == "CANNOSCALE") v = "1:100";
+                else if (n == "LTSCALE" || n == "DIMSCALE") v = 1.0;
+                else v = 1;
+                items.Add(new JObject { ["name"] = n, ["value"] = v });
+            }
+
+            return new JObject
+            {
+                ["variables"] = items,
+                ["count"] = items.Count,
+                ["note"] = "mock"
+            }.ToString(Formatting.None);
+        }
+
+        private string Transform(JObject a)
+        {            var handles = (a["handles"] as JArray)?.Select(t => t.ToString()).ToList() ?? new List<string>();
             var op = Str(a, "op");
             int ok = handles.Count(h => _items.Any(i => i.Handle == h));
             return new JObject
