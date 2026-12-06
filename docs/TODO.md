@@ -246,7 +246,7 @@ commit `eeb3e8e`（2026-11-25）。32 条断言全过，四项回归全过，`ro
 
 | 编号 | 项 | W | 前置 | 验收标准 |
 |---|---|---|---|---|
-| **T22** | `get_entities_stats` 补长度汇总 | W03 | W02 | `length_sum` 与 <200 实体图层的 `measure.total_length` 一致；>200 图层 `length_count == find_entities.total_matches`；面积/数量字段与改前逐字节一致 |
+| **T22** ✅ | `get_entities_stats` 补长度汇总 | W03 | W02 | ✅ `d4c14c3`；15 项全过，`length_sum` 与 `measure` 一致、>200 层计数对得上、路由无退化 |
 | **T23** | 拆开 `UNKNOWN`（7 个出口） | W04 | W02 | 7 个 code 与方案表一致；`StepTitles.Failed` 仍判失败；成功路径返回体逐字节不变；文档工具 3 个码单独构造 |
 | **T24** | `check_drawing` coverage 补空间维度 | W05 | W02 | 传 requirements 全通过时 note 仍有「布局未检查」；无布局时 note 与改前逐字节一致 |
 | **T25** | `list_system_variables` | W06 | W02 | 7 个默认变量与 `GetVariable` 一致；白名单外 → `INVALID_ARGS`；工具数 36→37 |
