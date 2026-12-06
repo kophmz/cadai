@@ -78,6 +78,16 @@
 
 **内容**：见 §3 末尾新增行。免得以后再被提一遍。
 
+### D-11 W20 Anthropic `cache_control` 挂起（缺测试条件）
+
+**证据**：本机 `users/config.json` 的 `suppliers` 只有 `DeepSeek` 一个，没有 Anthropic 直连端点（base_url / api_key 都没有）。流程表 W20 的前提是「有一个 Anthropic 直连的端点可以测，没有就挂起」。
+
+**决策**：挂起，不改 `LlmProtocol.BuildAnthropic:216`。
+
+**后果**：Anthropic 直连用户拿不到前缀缓存收益（system 提示词每次全价）。改法已定：`system` 从字符串改成 `[{ type: "text", text: ..., cache_control: { type: "ephemeral" } }]`，只打这一个断点。
+
+**以后不恢复**：不适用。这是「缺测试条件」不是「否决」——拿到端点后按 W20 原文做，改一处即可。
+
 ---
 
 ## 2 · 待你回答

@@ -273,7 +273,7 @@ commit `eeb3e8e`（2026-11-25）。32 条断言全过，四项回归全过，`ro
 | **T34** | `find_gaps` | W17 | W02 | 差 0.5 容差 1 → 近失 1；孤立线 → 悬空 2；闭合矩形 → 0；排除图层生效 |
 | **T35** | `trace_boundary` | W18 | 验证序 4 | 探针通过才做；不通过按 ADR 写「不做」 |
 | **T36** | B8 描述补全 + `DATALINK` | W19 | W02 | 600 行表 → `cells_truncated:true` 且描述可见；链接表读回源路径 |
-| **T37** | A5 Anthropic `cache_control` | W20 | 有 Anthropic 端点 | 第二轮 `cache_hit` 非零；DeepSeek 路径 `cache_hit` 与改前一致 |
+| **T37** ⏸ | A5 Anthropic `cache_control` | W20 | 有 Anthropic 端点 | **挂起**：本机只有 DeepSeek，无 Anthropic 直连端点；见 `DECISIONS.md` D-11。改法已定，有端点后改一处即可 |
 | — | 总收尾 | W21 | 以上 | 决策/待办/文档/出包/记忆 |
 
 ### 搁置与不做
