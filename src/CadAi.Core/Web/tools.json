@@ -1311,7 +1311,7 @@
     "type": "function",
     "function": {
       "name": "inspect",
-      "description": "看图纸改动：snapshot 建基线落文件、bounds 看整体与按图层范围、diff 相对基线比增删改（handle 级）。改图前 snapshot、改完 diff，就能确认到底动了哪些实体。三个模式都只读，snapshot 只写 users\\baseline，不动图纸。",
+      "description": "看图纸改动：snapshot 建基线落文件、bounds 看整体与按图层范围、diff 相对基线比增删改。改图前 snapshot、改完 diff，就能确认到底动了哪些实体。三个模式都只读，snapshot 只写 users\\baseline，不动图纸。diff 有两种：同一张图走 handle 级配对（准，能报 modified）；baseline 指向另一张图时走签名级对比（类型/图层/颜色/包围盒/文字哈希），只报 added/removed——局限：移动 = 一加一减；整图平移或缩放结果无意义；块内改动、线型线宽改动检测不到。同坐标系的两版图（改版前后）用它，不要拿它当跨图对账。",
       "parameters": {
         "type": "object",
         "properties": {

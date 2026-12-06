@@ -238,10 +238,15 @@ namespace CadAi.Acad
                     "重新生成一次基线。");
 
             var oldFile = (old["file"] ?? "").ToString();
+
+            // 跨图：handle 对不上，但 Record 的五个字段（类型/图层/颜色/包围盒/文字哈希）
+            // 与 handle 无关，可以直接当签名做多重集差。同图仍走下面的 handle 分支。
             if (!string.IsNullOrEmpty(oldFile) && !string.Equals(oldFile, file, StringComparison.OrdinalIgnoreCase))
-                return ErrorJson("BASELINE_OTHER_FILE",
-                    "基线是另一张图的：" + oldFile,
-                    "diff 只在同一张图上做——跨图比对时 handle 不保证对应得上。先对当前图建新基线。");
+            {
+                var otherEnts = old["entities"] as JObject ?? new JObject();
+                var otherLayer = (a["layer"] ?? "").ToString().Trim();
+                return DiffBySignature(doc, otherEnts, oldFile, file, otherLayer, HandleSet(a["handles"]));
+            }
 
             var oldEnts = old["entities"] as JObject ?? new JObject();
             var layer = (a["layer"] ?? "").ToString().Trim();
@@ -374,6 +379,133 @@ namespace CadAi.Acad
             if (!string.IsNullOrEmpty(text)) o["h"] = ShortHash(text);
 
             return o;
+        }
+
+        /// <summary>
+        /// 跨图签名级对比。把两边的 Record 序列化成字符串做多重集差。
+        /// 局限必须让调用方知道：移动 = 一加一减；整图平移/缩放无意义；
+        /// 块内改动、线型线宽改动检测不到（它们不在签名里）。
+        /// </summary>
+        private string DiffBySignature(Document doc, JObject oldEnts, string oldFile, string file,
+                                       string layer, HashSet<string> handles)
+        {
+            var oldBag = new Dictionary<string, int>(StringComparer.Ordinal);
+            var oldSamples = new Dictionary<string, JObject>(StringComparer.Ordinal);
+            int oldCount = 0;
+
+            foreach (var kv in oldEnts)
+            {
+                var rec = kv.Value as JObject;
+                if (rec == null) continue;
+                if (layer.Length > 0 &&
+                    !string.Equals((rec["l"] ?? "").ToString(), layer, StringComparison.OrdinalIgnoreCase)) continue;
+
+                var sig = Signature(rec);
+                int c;
+                oldBag[sig] = oldBag.TryGetValue(sig, out c) ? c + 1 : 1;
+                oldCount++;
+                if (!oldSamples.ContainsKey(sig))
+                {
+                    var s = (JObject)rec.DeepClone();
+                    s["handle"] = kv.Key;
+                    oldSamples[sig] = s;
+                }
+            }
+
+            var newBag = new Dictionary<string, int>(StringComparer.Ordinal);
+            var newSamples = new Dictionary<string, JObject>(StringComparer.Ordinal);
+            int currentCount = 0;
+
+            using (var tr = doc.Database.TransactionManager.StartTransaction())
+            {
+                try
+                {
+                    foreach (var e in AllEntities(tr, doc))
+                    {
+                        if (handles != null && !handles.Contains(e.Handle.ToString())) continue;
+                        if (layer.Length > 0 && !string.Equals(e.Layer, layer, StringComparison.OrdinalIgnoreCase)) continue;
+
+                        currentCount++;
+                        var type = Dxf.TypeName(e);
+                        var rec = Record(e, tr, type);
+                        var sig = Signature(rec);
+                        int c;
+                        newBag[sig] = newBag.TryGetValue(sig, out c) ? c + 1 : 1;
+                        if (!newSamples.ContainsKey(sig))
+                        {
+                            var s = (JObject)rec.DeepClone();
+                            s["handle"] = e.Handle.ToString();
+                            newSamples[sig] = s;
+                        }
+                    }
+                    tr.Commit();
+                }
+                catch (Exception ex)
+                {
+                    return ErrorJson("TOOL_FAILED_ROLLED_BACK", "跨图对比失败：" + ex.Message,
+                        "只读操作，图没被改动。可先用 get_drawing_info 确认两张图都能正常打开。",
+                        null, "not_applied");
+                }
+            }
+
+            var added = new JArray();
+            var removed = new JArray();
+            int nAdded = 0, nRemoved = 0;
+
+            foreach (var kv in newBag)
+            {
+                int oc;
+                oldBag.TryGetValue(kv.Key, out oc);
+                for (int i = 0; i < kv.Value - oc; i++)
+                {
+                    nAdded++;
+                    if (added.Count < DiffSampleLimit && newSamples.ContainsKey(kv.Key))
+                        added.Add(newSamples[kv.Key]);
+                }
+            }
+
+            foreach (var kv in oldBag)
+            {
+                int nc;
+                newBag.TryGetValue(kv.Key, out nc);
+                for (int i = 0; i < kv.Value - nc; i++)
+                {
+                    nRemoved++;
+                    if (removed.Count < DiffSampleLimit && oldSamples.ContainsKey(kv.Key))
+                        removed.Add(oldSamples[kv.Key]);
+                }
+            }
+
+            var res = new JObject
+            {
+                ["mode"] = "diff",
+                ["comparison"] = "signature",
+                ["baseline"] = oldFile,
+                ["current_file"] = file,
+                ["baseline_count"] = oldCount,
+                ["current_count"] = currentCount,
+                ["added"] = added,
+                ["removed"] = removed,
+                ["counts"] = new JObject { ["added"] = nAdded, ["removed"] = nRemoved },
+                ["note"] = "签名级对比（类型/图层/颜色/包围盒/文字哈希），不按 handle 配对。"
+                    + "移动 = 一加一减；整图平移或缩放结果无意义；块内改动、线型线宽改动、"
+                    + "标注以外的文字样式变化检测不到。"
+            };
+            return res.ToString(Formatting.None);
+        }
+
+        /// <summary>签名：只取与 handle 无关的字段，稳定序列化。</summary>
+        private static string Signature(JObject rec)
+        {
+            var o = new JObject
+            {
+                ["t"] = rec["t"] ?? "",
+                ["l"] = rec["l"] ?? "",
+                ["c"] = rec["c"] ?? 0
+            };
+            if (rec["b"] != null) o["b"] = rec["b"];
+            if (rec["h"] != null) o["h"] = rec["h"];
+            return o.ToString(Formatting.None);
         }
 
         /// <summary>列出这个实体相对基线有哪些变化。空列表表示没变。</summary>
