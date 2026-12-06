@@ -3,18 +3,24 @@
 """
 start_cad.py —— 启动 AutoCAD，并自动点掉启动期阻塞的模态对话框。
 
-为什么需要：taskkill 或崩溃之后，AutoCAD 启动会弹「图形修复」
-（"在上一个工作任务中，程序意外终止"）。不点掉它，CAD 不继续初始化、
-插件不加载，所有工具调用都会超时 —— 看起来像"插件坏了"，其实是框挂在那里。
+为什么需要：taskkill 或崩溃之后，AutoCAD 启动会弹两类框，不点掉就永远卡着，
+插件不加载、所有工具调用超时 —— 看起来像"插件坏了"，其实是框挂在那里。
 computer-use 只能进独立桌面，**看不到主桌面上的框**，所以直接发 Win32 消息。
 
-实测（2026-11-25）：
+两类框（实测 2026-12-06）：
+  1. 「图形修复」/「意外终止」  → 点「关闭」或「确定」
+  2. 「DrawingN.dwg 已经修改，是否保存修改？」→ 点「否」
+     这个框的窗口标题就叫 "AutoCAD"，**按标题匹配不到**，
+     必须按「进程 pid + 窗口类 #32770 + 子控件里有『保存』和『否』」识别。
+
+点按钮的实测结论（2026-11-25）：
   · 给按钮发 BM_CLICK(0x00F5)        → 无效
   · 给父窗口发 WM_COMMAND(BN_CLICKED) → 有效，窗口立刻消失
   · WM_CLOSE 也能关，但"关闭(C)"按钮走的是前一条
 
     python tools/start_cad.py                 # 最多等 120 秒
     python tools/start_cad.py --timeout 180
+    python tools/start_cad.py --no-launch     # CAD 已在启动中，只负责点框
 """
 
 from __future__ import annotations
@@ -31,52 +37,110 @@ from ctypes import wintypes
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACAD = r"D:\Program Files\Autocad\AutoCAD 2026\acad.exe"
 
-# 会挡住启动的对话框标题关键字（CAD 自己的 + 我们插件的）
-BLOCKERS = ["图形修复", "AutoCAD 错误报告", "错误报告", "图形修复管理器"]
-# 按钮文字关键字，按优先级匹配
-OK_BUTTONS = ["关闭", "确定", "是(&Y)", "否(&N)"]
-
 u = ctypes.windll.user32
+EnumProc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
 
 
-def find_windows(keys):
+# ---------------------------------------------------------------- 进程与窗口
+
+def acad_pids():
+    """当前 acad.exe 的 pid 集合。对话框只认这些进程，避免误点别的程序。"""
+    try:
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq acad.exe", "/NH"],
+                             capture_output=True, text=True, errors="ignore", timeout=10).stdout
+    except Exception:
+        return set()
+    pids = set()
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[1].isdigit():
+            pids.add(int(parts[1]))
+    return pids
+
+
+def dialogs_of(pids):
+    """属于这些进程的、可见的 #32770 对话框。"""
     hits = []
-    EnumProc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
 
     def cb(hwnd, lp):
-        buf = ctypes.create_unicode_buffer(512)
-        u.GetWindowTextW(hwnd, buf, 512)
-        t = buf.value
-        if t and any(k in t for k in keys) and u.IsWindowVisible(hwnd):
-            hits.append((hwnd, t))
+        cls = ctypes.create_unicode_buffer(64)
+        u.GetClassNameW(hwnd, cls, 64)
+        if cls.value != "#32770" or not u.IsWindowVisible(hwnd):
+            return True
+        pid = wintypes.DWORD()
+        u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value in pids:
+            t = ctypes.create_unicode_buffer(512)
+            u.GetWindowTextW(hwnd, t, 512)
+            hits.append((hwnd, t.value))
         return True
 
     u.EnumWindows(EnumProc(cb), 0)
     return hits
 
 
-def click_button(hwnd, texts):
-    """在窗口里找文字匹配的按钮，发 WM_COMMAND(BN_CLICKED)。返回是否点到。"""
-    found = [0]
-    EnumProc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+def child_controls(hwnd):
+    """[(hwnd, class, text), ...]"""
+    out = []
 
     def cb(child, lp):
-        buf = ctypes.create_unicode_buffer(256)
-        u.GetWindowTextW(child, buf, 256)
-        t = buf.value.replace("&", "")
-        if t and any(t.startswith(x.replace("&", "")) for x in texts):
-            found[0] = child
+        cls = ctypes.create_unicode_buffer(64)
+        u.GetClassNameW(child, cls, 64)
+        t = ctypes.create_unicode_buffer(1024)
+        u.GetWindowTextW(child, t, 1024)
+        out.append((child, cls.value, t.value))
         return True
 
     u.EnumChildWindows(hwnd, EnumProc(cb), 0)
-    if not found[0]:
-        return False
+    return out
 
-    btn = found[0]
-    cid = u.GetDlgCtrlID(btn)
-    u.PostMessageW(hwnd, 0x0111, cid & 0xFFFF, btn)   # WM_COMMAND / BN_CLICKED
-    return True
 
+def click_button(hwnd, texts):
+    """在窗口里找文字匹配的按钮，发 WM_COMMAND(BN_CLICKED)。返回是否点到。"""
+    for child, cls, text in child_controls(hwnd):
+        if cls.lower() != "button":
+            continue
+        t = text.replace("&", "")
+        if any(t.startswith(x.replace("&", "")) for x in texts):
+            cid = u.GetDlgCtrlID(child)
+            u.PostMessageW(hwnd, 0x0111, cid & 0xFFFF, child)   # WM_COMMAND / BN_CLICKED
+            return True
+    return False
+
+
+# ---------------------------------------------------------------- 框的分类
+
+def handle_dialog(hwnd, title):
+    """
+    返回 (处理方式, 点到的按钮文字)；没处理返回 (None, None)。
+    判断顺序很重要：图形修复优先，其次保存框，最后通用关闭。
+    """
+    texts = [t for _, _, t in child_controls(hwnd) if t]
+    blob = " ".join(texts)
+
+    # 1) 图形修复 / 意外终止：点「关闭」或「确定」
+    if any(k in blob for k in ("图形修复", "意外终止", "错误报告", "恢复")):
+        for label in ("关闭", "确定", "是"):
+            if click_button(hwnd, [label]):
+                return "图形修复", label
+        return None, None
+
+    # 2) 是否保存修改：点「否」（调试期一律丢弃，不落盘）
+    if "保存" in blob and ("已经修改" in blob or "是否保存" in blob or "Save" in blob):
+        for label in ("否", "No"):
+            if click_button(hwnd, [label]):
+                return "丢弃保存", label
+        return None, None
+
+    # 3) 兜底：只处理标题含 AutoCAD 的框，点「确定 / 关闭」
+    if "AutoCAD" in (title or ""):
+        for label in ("确定", "关闭"):
+            if click_button(hwnd, [label]):
+                return "兜底关闭", label
+    return None, None
+
+
+# ---------------------------------------------------------------- 就绪检测
 
 def plugin_ready():
     try:
@@ -99,18 +163,23 @@ def main() -> int:
         if not os.path.exists(ACAD):
             print(f"[失败] 找不到 {ACAD}")
             return 2
-        subprocess.Popen(["explorer.exe", f'"{ACAD}"'])
+        # 注意：这里不能再手动加引号。Popen 的列表参数会自己按需加引号，
+        # 手动再加一层会变成 ""D:\...\acad.exe""，explorer 找不到文件、CAD 根本不启动。
+        subprocess.Popen(["explorer.exe", ACAD])
         print(f"[启动] {ACAD}（经 explorer，直起会被会话回收）")
 
     deadline = time.time() + args.timeout
     dismissed = 0
 
     while time.time() < deadline:
-        for hwnd, title in find_windows(BLOCKERS):
-            if click_button(hwnd, OK_BUTTONS):
-                dismissed += 1
-                print(f"[点掉] 「{title}」 → 已发送关闭")
-                time.sleep(0.8)
+        pids = acad_pids()
+        if pids:
+            for hwnd, title in dialogs_of(pids):
+                kind, label = handle_dialog(hwnd, title)
+                if kind:
+                    dismissed += 1
+                    print(f"[点掉] {kind}（标题「{title}」）→ 「{label}」")
+                    time.sleep(0.6)
 
         ok, port = plugin_ready()
         if ok:
@@ -120,7 +189,7 @@ def main() -> int:
         time.sleep(2)
 
     print(f"[超时] {args.timeout}s 内插件没就绪（点掉 {dismissed} 个阻塞框）")
-    print("       可能还有别的对话框。手动看一眼，或用 taskkill 后重试。")
+    print("       可能还有别的对话框。手动看一眼，或先 taskkill 再重试。")
     return 1
 
 
