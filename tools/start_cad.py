@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
+r"""
 start_cad.py —— 启动 AutoCAD，并自动点掉启动期阻塞的模态对话框。
 
 为什么需要：taskkill 或崩溃之后，AutoCAD 启动会弹两类框，不点掉就永远卡着，
