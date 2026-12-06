@@ -162,6 +162,7 @@ namespace CadAi.Acad
                             case "get_layer_inventory": result = GetLayerInventory(tr, doc, a); break;
                             case "get_block_inventory": result = GetBlockInventory(tr, doc, a); break;
                             case "find_gaps": result = FindGaps(tr, doc, a); break;
+                            case "trace_boundary": result = TraceBoundaryTool(tr, doc, a); break;
                             case "get_selected_entities": result = GetSelected(tr, doc); break;
                             case "find_entities": result = FindEntities(tr, doc, a); break;
                             case "query_entity": result = QueryEntity(tr, doc, a); break;

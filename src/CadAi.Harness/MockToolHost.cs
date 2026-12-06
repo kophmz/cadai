@@ -60,6 +60,7 @@ namespace CadAi.Harness
                     case "get_layer_inventory": return LayerInventory();
                     case "get_block_inventory": return BlockInventory(a);
                     case "find_gaps": return FindGapsMock(a);
+                    case "trace_boundary": return "{\"found\":0,\"types\":[],\"note\":\"mock\"}";
                     case "measure": return Measure(a);
                     case "list_raster_images": return ListRaster();
                     case "show_raster_image": return ShowRaster(a);

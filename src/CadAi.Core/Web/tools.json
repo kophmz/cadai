@@ -135,6 +135,35 @@
   {
     "type": "function",
     "function": {
+      "name": "trace_boundary",
+      "description": "边界追踪：给区域内部一点，围出闭合边界。默认只报告（write=false）；传 write=true 才写入模型空间。区域必须闭合，不闭合返回 BOUNDARY_NOT_FOUND。注意：内部会临时缩放到全图再还原视图。**局限：开口区域会被 AutoCAD 自动补一条虚拟边形成闭合多段线，返回的 Closed 仍是 true，所以本工具无法判断原始区域是否真的闭合。要严格校验闭合性，先用 find_gaps 查缺口。**",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "point": {
+            "type": "array",
+            "items": { "type": "number" },
+            "description": "区域内部的一点 [x, y]。"
+          },
+          "write": {
+            "type": "boolean",
+            "description": "是否把找到的边界写入模型空间。默认 false，只报告。"
+          },
+          "layer": {
+            "type": "string",
+            "description": "写入时放到哪个图层（不存在会自动建）。"
+          }
+        },
+        "required": ["point"]
+      },
+      "x-cadai": {
+        "title": "边界追踪（探针）"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "get_selected_entities",
       "description": "获取用户在 AutoCAD 中『当前已选中』的实体列表（handle/type/layer/color/extents）。当用户说『这些』『选中的』『我框的』时，必须第一时间调用本工具，绝不臆造 handle。",
       "parameters": {
