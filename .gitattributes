@@ -1,0 +1,6 @@
+# 统一行尾，避免编辑器把整文件 LF->CRLF 后 diff 变成上千行
+* text=auto eol=crlf
+*.sh text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.md text eol=lf

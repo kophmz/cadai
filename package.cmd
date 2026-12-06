@@ -2,6 +2,14 @@
 setlocal
 cd /d "%~dp0"
 
+rem 先确认 AutoCAD 没在跑：DLL 被占用时 xcopy 会报「共享违规」但脚本继续，
+rem 结果 release 里留半套旧 DLL，插件静默加载失败——比直接报错难查得多。
+tasklist /fi "imagename eq acad.exe" 2>nul | find /i "acad.exe" >nul
+if not errorlevel 1 (
+    echo [FAIL] AutoCAD is running. Close it first - DLLs are locked.
+    goto :fail
+)
+
 rem Build both packages first (net472-acad2015-2024 / net8-acad2025-2027)
 call build.cmd
 if errorlevel 1 goto :fail
@@ -25,6 +33,10 @@ mkdir "release\CADAI"
 rem pack whatever versions were actually built under dist
 for /d %%d in (dist\*) do (
     xcopy /e /i /q /y "%%d" "release\CADAI\%%~nxd" >nul
+    if errorlevel 1 (
+        echo [FAIL] copy failed: %%d
+        goto :fail
+    )
 )
 
 if not defined USERSBAK goto :nousers
