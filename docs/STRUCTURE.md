@@ -4,6 +4,12 @@
 
 ---
 
+## 工具清单
+
+工具 schema 的唯一来源是 `src/CadAi.Core/Web/tools.json`（**41 个**），
+分发在 `src/CadAi.Acad/AcadToolHost.cs` 的 `Execute`。
+清单和数量不在这里重复维护——README 有一份带说明的，改工具时同步 README 和 `PROTOCOLS.md` 的错误码表即可。
+
 ## 一、分发包：`release\CADAI\`（或直接发 `release\CADAI.zip`）
 
 一键生成：`package.cmd` —— 先编两个包（net472-acad2015-2024 / net8-acad2025-2027），再组装 `release\CADAI\`，最后压成 `CADAI.zip`，并自动校验包内不含 API Key。

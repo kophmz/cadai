@@ -49,6 +49,7 @@ Gemini / Anthropic 的真实拉取未实测（沙箱里访问不了 googleapis�
 | `HANDLE_NOT_FOUND` | handle 不存在或已删除 | — | — |
 | `BATCH_FAILED` | 批量写失败，整批回滚 | `not_applied` | `true` |
 | `TOOL_FAILED_ROLLED_BACK` | 事务内异常，已 Abort | `not_applied` | `true` |
+| `TOOL_FAILED` | 兜底异常：可能来自事务外（`purge_unused` / `set_units`），无法断言已回滚 | — | `true` |
 | `DISPATCH_TIMEOUT` | CAD 主线程超时 | `unknown`（已开始执行）/ `not_applied`（没轮到） | `false` / `true` |
 | `DOC_TOOL_TIMEOUT` | 文档队列超时 | `unknown` | `false` |
 | `DOC_TOOL_FAILED` | 文档工具异常 | — | — |
