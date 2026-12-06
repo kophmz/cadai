@@ -679,7 +679,7 @@ namespace CadAi.Acad
         {
             var o = new JObject();
             string name = "", path = "";
-            bool resolved = false, unloaded = false, overlay = false;
+            bool resolved = false, unloaded = false;   // overlay 拿不到：2015 API 没有 IsOverlayReference
 
             try { name = btr.Name ?? ""; } catch { }
             try { path = btr.PathName ?? ""; } catch { }
