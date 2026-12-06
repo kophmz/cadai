@@ -297,7 +297,7 @@
     "type": "function",
     "function": {
       "name": "measure",
-      "description": "量算几何：给 handles 汇总数量/总长度/总面积（只统计能算出该量的类型）；或给 from/to 两点，返回距离、dx/dy/dz 与方位角。坐标按 WCS。",
+      "description": "量算几何：给 handles 汇总数量/总长度/总面积（只统计能算出该量的类型）；或给 from/to 两点，返回距离、dx/dy/dz 与方位角。坐标按 WCS。**分工**：只要两点的距离/方位角，或只算几个指定对象，用这个；要按图层/类型做全图聚合统计（每种类型多少个、每层线多长），用 get_entities_stats。",
       "parameters": {
         "type": "object",
         "properties": {
