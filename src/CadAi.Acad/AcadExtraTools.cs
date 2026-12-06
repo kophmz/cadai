@@ -129,6 +129,7 @@ namespace CadAi.Acad
             var candidates = new List<Entity>();
 
             var handlesArr = a["handles"] as JArray;
+            var badHandles = new JArray();   // 传了但找不到的 handle：不能静默丢，要报给调用方
             if (handlesArr != null && handlesArr.Count > 0)
             {
                 // 去重：同一 handle 传两次会把 changed_texts 算成两倍、samples 里出现重复项
@@ -139,7 +140,7 @@ namespace CadAi.Acad
                     if (!seen.Add(hs)) continue;
 
                     var id = Dxf.HandleToId(db, hs);
-                    if (id.IsNull) continue;
+                    if (id.IsNull) { badHandles.Add(hs); continue; }
                     var ent = dryRun
                         ? tr.GetObject(id, OpenMode.ForRead, false) as Entity
                         : tr.GetObject(id, OpenMode.ForWrite, false) as Entity;
@@ -274,7 +275,14 @@ namespace CadAi.Acad
             result["applied"] = !dryRun;
             result["matched_entities"] = matchedEntities;
             result["changed_texts"] = changedTexts;   // 向后兼容
-            result["failed"] = 0;
+            // 传了但找不到的 handle 要如实报，不能静默丢——调用方以为全改了，实际漏了几个
+            result["failed"] = badHandles.Count;
+            if (badHandles.Count > 0)
+            {
+                result["bad_handles"] = badHandles;
+                result["note_bad_handles"] = badHandles.Count + " 个 handle 在图里找不到"
+                    + "（可能已删除、来自别的图纸，或撤销后旧 handle 失效）。这些被跳过，其余照常处理。";
+            }
             if (samples.Count > 0) result["samples"] = samples;
             if (dimSkipped > 0)
             {

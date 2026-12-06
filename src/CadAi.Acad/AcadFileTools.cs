@@ -57,6 +57,11 @@ namespace CadAi.Acad
             catch { return null; }
             if (string.IsNullOrEmpty(name)) return null;
 
+            // 所有 .mnl 都会被 AutoCAD 当菜单 LISP 自动加载，不只 acad.mnl。
+            // 黑名单只列了 acad.mnl 这个名字，改叫别的照样能植入。
+            if (name.EndsWith(".mnl", StringComparison.OrdinalIgnoreCase))
+                return "拒绝写入：" + name + " 是菜单 LISP（.mnl），AutoCAD 会自动加载执行，不能由 AI 写。";
+
             // "a.txt:stream" 这种 NTFS 附加数据流会落到主文件上，只取冒号前
             int colon = name.IndexOf(':');
             if (colon > 0) name = name.Substring(0, colon);

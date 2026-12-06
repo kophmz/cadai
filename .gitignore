@@ -30,3 +30,10 @@ config.local.json
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 打包产物
+release/CADAI.zip

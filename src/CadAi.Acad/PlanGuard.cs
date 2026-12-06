@@ -121,6 +121,7 @@ namespace CadAi.Acad
             {
                 ["error"] = "预览之后图纸变了，这份计划已经过期，本次没有执行任何改动",
                 ["code"] = "STALE_PLAN",
+                ["outcome"] = "not_applied",   // 计划过期直接拒，一个实体都没改
                 ["suggestion"] = "重新 dry_run=true 预览一次，把新的命中数量和样例再给用户确认，然后才执行。",
                 ["detail"] = new JObject
                 {
