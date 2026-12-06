@@ -108,12 +108,13 @@ def main() -> int:
     r = cad.call("draw_entities", {"layer": "PT", "entities": [
         {"kind": "text", "points": [[0, 0]], "text": "小字", "height": 100},
         {"kind": "text", "points": [[0, 300]], "text": "大字", "height": 500},
+        {"kind": "text", "points": [[0, 600]], "text": "中字", "height": 150},
     ]})
     hs = list(r["data"].get("handles") or [])
-    check("画了 2 段文字", len(hs) == 2, r["data"])
-    if len(hs) < 2:
+    check("画了 3 段文字", len(hs) == 3, r["data"])
+    if len(hs) < 3:
         return 1
-    small_handle, big_handle = hs[0], hs[1]
+    small_handle, big_handle, mid_handle = hs[0], hs[1], hs[2]
 
     print("\n1) 没有浮动视口 → not_applicable")
     d = cad.call("check_drawing", {"checks": ["printed_text"]})["data"]
@@ -125,10 +126,12 @@ def main() -> int:
           not any(f.get("code") == "PRINTED_TEXT_TOO_SMALL" for f in (d.get("findings") or [])),
           d.get("findings"))
 
-    print("\n2) 加 1:100 视口")
+    print("\n2) 加 1:100 和 1:50 两个视口")
     try:
-        vh = com_add_viewport(0.01)
-        print(f"   [COM] 视口 {vh}，比例 1:100")
+        vh1 = com_add_viewport(0.01)
+        print(f"   [COM] 视口 {vh1}，比例 1:100")
+        vh2 = com_add_viewport(0.02)
+        print(f"   [COM] 视口 {vh2}，比例 1:50")
     except Exception as e:
         print(f"   [COM 失败] {e} → 标未实测")
         return 1
@@ -142,6 +145,9 @@ def main() -> int:
     check("PRINTED_TEXT_TOO_SMALL 报出", len(fs) >= 1, d.get("findings"))
     check("100mm 文字命中", small_handle in handles, {"want": small_handle, "got": handles})
     check("500mm 文字不报", big_handle not in handles, handles)
+    # 150mm：1:100 → 1.5mm（报），1:50 → 3mm（不报）。取最小才报，取最大就不报。
+    check("150mm 文字报出（证明多视口取最小）", mid_handle in handles,
+          {"want": mid_handle, "got": handles})
 
     cov = d.get("coverage") or {}
     na = (cov.get("fixed_checks") or {}).get("not_applicable") or []

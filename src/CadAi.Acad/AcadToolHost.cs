@@ -451,9 +451,12 @@ namespace CadAi.Acad
                         var dl = tr.GetObject(dlId, OpenMode.ForRead, false) as DataLink;
                         if (dl != null)
                         {
-                            // 源路径的属性名在这个 API 版本上试不出（Source/SourceFileName 都不存在），
-                            // 只给确定的 name；要源文件路径得另外找 DataLink 的接口。
-                            o["datalink"] = new JObject { ["name"] = dl.Name ?? "" };
+                            // 源路径在 ConnectionString 里（格式：文件路径!工作表名）
+                            o["datalink"] = new JObject
+                            {
+                                ["name"] = dl.Name ?? "",
+                                ["source"] = dl.ConnectionString ?? ""
+                            };
                         }
                     }
                 }
