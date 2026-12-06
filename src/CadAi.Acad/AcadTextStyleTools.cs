@@ -48,7 +48,7 @@ namespace CadAi.Acad
                     "例如 simplex.shx（单线体）或 simhei.ttf（黑体）；大字体另用 gbcbig.shx。");
 
             if (!AcadFonts.LooksLikeFont(font))
-                return ErrObj("ARGS_INVALID", "font 不像字体文件名：" + font,
+                return ErrObj("INVALID_ARGS", "font 不像字体文件名：" + font,
                     "要带扩展名（.shx / .ttf / .otf）。",
                     DetailAvailable(".shx", ".ttf", ".otf"));
 

@@ -119,7 +119,7 @@ namespace CadAi.Acad
                     "先用 dry_run=true（默认）预览命中数量，把数量和样例给用户看，同意后再以 dry_run=false + confirm=true 调用。");
 
             if (find == repl)
-                return ErrObj("ARGS_INVALID", "find 与 replace 相同，没有意义",
+                return ErrObj("INVALID_ARGS", "find 与 replace 相同，没有意义",
                     "要删除这段文字就把 replace 传空字符串。");
 
             var cmp = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;

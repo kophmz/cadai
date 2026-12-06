@@ -191,7 +191,7 @@
           "space": {
             "type": "string",
             "enum": ["model", "layout", "all"],
-            "description": "在哪个空间找。model=模型空间（默认），layout=所有布局的图纸空间，all=两边都找。布局里找到的结果会带 space 字段（布局名）。"
+            "description": "在哪个空间找。model=模型空间（默认），layout=所有布局的图纸空间，all=两边都找。布局里找到的结果会带 space 字段（布局名）。注意 layout 会把视口（VIEWPORT）也算进去——它本身也是实体，嫌吵就配 type 过滤。"
           },
           "layer": {
             "type": "string",
@@ -1264,7 +1264,7 @@
           },
           "annotation_ratio": {
             "type": "number",
-            "description": "短标注阈值：尺寸值小于「箭头尺寸 × DIMSCALE × 本值」就报 ANNOTATION_TOO_SMALL。默认 2.0。"
+            "description": "短标注阈值：尺寸值小于「箭头尺寸 × DIMSCALE × 本值」就报 ANNOTATION_TOO_SMALL。默认 2.0。注意：注释性标注（样式里 DIMSCALE=0）算不出实际箭头尺寸，会被跳过，不报。"
           },
           "max_handles": {
             "type": "integer",
