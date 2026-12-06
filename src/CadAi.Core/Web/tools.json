@@ -101,6 +101,40 @@
   {
     "type": "function",
     "function": {
+      "name": "find_gaps",
+      "description": "找拓扑缺口：悬空端点（容差内没有任何其他端点）和近失（两段线端点距离大于 0 但不超过容差）。只查 Line / LWPolyline / Polyline 的端点。重要：图框线、标注引线、T 接端点天生就是悬空的，必须用 exclude_layers 排除这些图层，否则结果全是噪音。不检测「交叉不打断」。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "tolerance": {
+            "type": "number",
+            "description": "端点距离容差（图形单位）。小于等于它的两个端点算「接上了」，其中大于 0 的算近失。默认 1.0。"
+          },
+          "exclude_layers": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "排除这些图层（强烈建议至少排除图框、标注引线图层）。"
+          },
+          "include_layers": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "只看这些图层（与 exclude_layers 同时给时，先 include 再 exclude）。"
+          },
+          "max_results": {
+            "type": "integer",
+            "description": "悬空/近失各自最多回多少条明细，默认 200，上限 2000。计数始终是完整的。"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "查拓扑缺口"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "get_selected_entities",
       "description": "获取用户在 AutoCAD 中『当前已选中』的实体列表（handle/type/layer/color/extents）。当用户说『这些』『选中的』『我框的』时，必须第一时间调用本工具，绝不臆造 handle。",
       "parameters": {

@@ -59,6 +59,7 @@ namespace CadAi.Harness
                     case "list_system_variables": return SysVars(a);
                     case "get_layer_inventory": return LayerInventory();
                     case "get_block_inventory": return BlockInventory(a);
+                    case "find_gaps": return FindGapsMock(a);
                     case "measure": return Measure(a);
                     case "list_raster_images": return ListRaster();
                     case "show_raster_image": return ShowRaster(a);
@@ -165,6 +166,20 @@ namespace CadAi.Harness
                 ["total_entities"] = list.Count,
                 ["total_area"] = Math.Round(list.Sum(i => i.Area ?? 0), 4),
                 ["by_type"] = new JArray(byType)
+            }.ToString(Formatting.None);
+        }
+
+        private string FindGapsMock(JObject a)
+        {
+            return new JObject
+            {
+                ["tolerance"] = a.Value<double?>("tolerance") ?? 1.0,
+                ["dangling"] = new JArray(),
+                ["near_misses"] = new JArray(),
+                ["counts"] = new JObject { ["dangling"] = 0, ["near_misses"] = 0 },
+                ["scanned"] = new JObject { ["entities"] = _items.Count, ["endpoints"] = 0 },
+                ["truncated"] = false,
+                ["note"] = "mock"
             }.ToString(Formatting.None);
         }
 
