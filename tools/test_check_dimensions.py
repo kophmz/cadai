@@ -110,7 +110,7 @@ def main() -> int:
     cov = d.get("coverage") or {}
     fixed = cov.get("fixed_checks") or {}
     check("coverage.checked 只有 dimensions", fixed.get("checked") == ["dimensions"], fixed)
-    check("not_checked 有 8 条", len(fixed.get("not_checked") or []) == 8, fixed.get("not_checked"))
+    check("not_checked 有 9 条", len(fixed.get("not_checked") or []) == 9, fixed.get("not_checked"))
 
     fs = d.get("findings") or []
     by_code = {}
@@ -162,7 +162,7 @@ def main() -> int:
     print("\n3) 不传 checks 时 9 条全查")
     d2 = cad.call("check_drawing", {})["data"]
     fixed2 = (d2.get("coverage") or {}).get("fixed_checks") or {}
-    check("checked 有 9 项", len(fixed2.get("checked") or []) == 9, fixed2.get("checked"))
+    check("checked 有 10 项", len(fixed2.get("checked") or []) == 10, fixed2.get("checked"))
 
     print("\n" + "=" * 60)
     print(f"check: {FAIL} 败")

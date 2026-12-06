@@ -74,7 +74,7 @@ def main() -> int:
     check("没有 requirements 键", "requirements" not in d, list(d.keys()))
     cov = d.get("coverage") or {}
     fixed = cov.get("fixed_checks") or {}
-    check("coverage.checked 有 9 项", len(fixed.get("checked") or []) == 9, fixed)
+    check("coverage.checked 有 10 项", len(fixed.get("checked") or []) == 10, fixed)
     check("coverage.not_checked 为空", len(fixed.get("not_checked") or []) == 0, fixed)
 
     print("\n2) 只跑部分固定检查 → 其余进 not_checked 并给原因")
@@ -82,7 +82,7 @@ def main() -> int:
     fixed = (r["data"].get("coverage") or {}).get("fixed_checks") or {}
     check("checked 只有 units", list(fixed.get("checked") or []) == ["units"], fixed)
     nc = fixed.get("not_checked") or []
-    check("not_checked 有 8 条", len(nc) == 8, nc)
+    check("not_checked 有 9 条", len(nc) == 9, nc)
     check("每条都带 reason", all(x.get("reason") for x in nc), nc)
 
     print("\n3) 六种 kind 的正反例")

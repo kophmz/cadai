@@ -268,7 +268,7 @@ commit `eeb3e8e`（2026-11-25）。32 条断言全过，四项回归全过，`ro
 
 | 编号 | 项 | W | 前置 | 验收标准 |
 |---|---|---|---|---|
-| **T32** | A2③④：其余三条标注规则 | W15 | T26/T27/T25 | 三条规则各正反例；`DIMENSION_STALE` 用 `info` 级 |
+| **T32** ✅ | A2③④：其余三条标注规则 | W15 | T26/T27/T25 | ✅ 三条全做（分三个提交）；`DIMENSION_STALE` info、`ANNOTATION_TOO_SMALL` warning、`PRINTED_TEXT_TOO_SMALL` warning；「多视口取最小」未实测 |
 | **T33** | B6 跨文件签名级对比 | W16 | T26 | 加 3 删 2 → added 3/removed 2；移动 1 个 → 1 加 1 减；同图 diff 逐字节不变 |
 | **T34** | `find_gaps` | W17 | W02 | 差 0.5 容差 1 → 近失 1；孤立线 → 悬空 2；闭合矩形 → 0；排除图层生效 |
 | **T35** | `trace_boundary` | W18 | 验证序 4 | 探针通过才做；不通过按 ADR 写「不做」 |

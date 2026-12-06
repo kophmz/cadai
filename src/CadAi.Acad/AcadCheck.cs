@@ -31,6 +31,8 @@ namespace CadAi.Acad
             var maxHandles = Math.Max(1, Math.Min(200, a.Value<int?>("max_handles") ?? 20));
             // 短标注判据的比例阈值：Measurement < 箭头尺寸 × DIMSCALE × ratio 就算「箭头挤满尺寸线」
             var annoRatio = Math.Max(0.1, Math.Min(20.0, a.Value<double?>("annotation_ratio") ?? 2.0));
+            // 纸面最小字高（mm）。A3 图上低于 2mm 基本看不清。
+            var minPrinted = Math.Max(0.1, Math.Min(50.0, a.Value<double?>("min_printed_text_height") ?? 2.0));
 
             bool Want(string name) { return want.Count == 0 || want.Contains(name); }
 
@@ -79,6 +81,10 @@ namespace CadAi.Acad
             var xrefStatus = new List<JObject>();
             var dimStale = new List<string>();
             var dimTooSmall = new List<string>();
+            var printedSmall = new List<string>();
+            var printedTexts = new List<double[]>();   // x, y, height
+            var printedHandles = new List<string>();
+            var notApplicable = new JArray();
             var dimDoublePrefix = new List<string>();
             var dimCaret = new List<string>();
 
@@ -128,6 +134,31 @@ namespace CadAi.Acad
                     if (pl != null)
                     {
                         try { if (pl.Length < 1e-9) zeroLen.Add(handle); } catch { }
+                    }
+                }
+
+                // ---- 纸面字高：先把模型文字的位置和字高收起来，循环后再按视口换算 ----
+                if (Want("printed_text") && handle != null)
+                {
+                    var dtxt = ent as DBText;
+                    if (dtxt != null)
+                    {
+                        try
+                        {
+                            printedTexts.Add(new[] { dtxt.Position.X, dtxt.Position.Y, dtxt.Height });
+                            printedHandles.Add(handle);
+                        }
+                        catch { }
+                    }
+                    var mtx = ent as MText;
+                    if (mtx != null)
+                    {
+                        try
+                        {
+                            printedTexts.Add(new[] { mtx.Location.X, mtx.Location.Y, mtx.TextHeight });
+                            printedHandles.Add(handle);
+                        }
+                        catch { }
                     }
                 }
 
@@ -298,6 +329,42 @@ namespace CadAi.Acad
                     "调小标注样式的箭头尺寸（DIMASZ），或放大标注比例。阈值可用 annotation_ratio 调整。",
                     Handles("handles", dimTooSmall));
 
+            // 纸面字高：同一段文字可能出现在多个不同比例的视口里，取最小的那个纸面字高
+            if (Want("printed_text"))
+            {
+                var vps = CollectViewports(tr, db);
+                if (vps.Count == 0)
+                {
+                    notApplicable.Add(new JObject
+                    {
+                        ["rule"] = "printed_text",
+                        ["reason"] = "没有布局视口，无法把模型文字换算成纸面字高"
+                    });
+                }
+                else
+                {
+                    for (int i = 0; i < printedTexts.Count; i++)
+                    {
+                        var t = printedTexts[i];
+                        double best = double.MaxValue;
+                        foreach (var v in vps)
+                        {
+                            if (t[0] < v.Left || t[0] > v.Right || t[1] < v.Bottom || t[1] > v.Top) continue;
+                            var scale = v.Height / v.ViewHeight;   // 纸面/模型
+                            var printed = t[2] * scale;
+                            if (printed < best) best = printed;
+                        }
+                        if (best < double.MaxValue && best < minPrinted) printedSmall.Add(printedHandles[i]);
+                    }
+                }
+            }
+
+            if (printedSmall.Count > 0)
+                Add("PRINTED_TEXT_TOO_SMALL", "warning",
+                    "纸面字高过小 " + printedSmall.Count + " 处（按所在视口比例换算后小于 " + minPrinted + " mm）",
+                    "放大文字高度，或把这段文字放进比例更小的视口。阈值可用 min_printed_text_height 调整。",
+                    Handles("handles", printedSmall));
+
             // 标注两条都用 warning：不让以前能过的图因为新规则突然 ok=false。
             if (dimDoublePrefix.Count > 0)
                 Add("DIMENSION_DOUBLE_PREFIX", "warning",
@@ -426,7 +493,7 @@ namespace CadAi.Acad
 
             var checkedRules = new JArray();
             var checkedSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var r in new[] { "empty_text", "zero_length", "dimensions", "layers", "blocks", "xrefs", "proxy", "fonts", "units" })
+            foreach (var r in new[] { "empty_text", "zero_length", "dimensions", "printed_text", "layers", "blocks", "xrefs", "proxy", "fonts", "units" })
                 if (Want(r)) { checkedRules.Add(r); checkedSet.Add(r); }
 
             // ---------------- requirements ----------------
@@ -472,7 +539,7 @@ namespace CadAi.Acad
             // ---------------- coverage ----------------
             // 说清"查了什么、没查什么"。没查的两类原因分开：没请求，或请求了但没查成。
             var notChecked = new JArray();
-            foreach (var r in new[] { "empty_text", "zero_length", "dimensions", "layers", "blocks", "xrefs", "proxy", "fonts", "units" })
+            foreach (var r in new[] { "empty_text", "zero_length", "dimensions", "printed_text", "layers", "blocks", "xrefs", "proxy", "fonts", "units" })
             {
                 if (checkedSet.Contains(r) && !skippedRules.ContainsKey(r)) continue;
 
@@ -499,6 +566,7 @@ namespace CadAi.Acad
                     ["not_checked"] = uncheckedSpaces
                 }
             };
+            if (notApplicable.Count > 0) coverage["fixed_checks"]["not_applicable"] = notApplicable;
             if (reqResults != null) coverage["requirements"] = reqSummary;
 
             var result = new JObject
@@ -551,6 +619,56 @@ namespace CadAi.Acad
             }
 
             return result;
+        }
+
+        /// <summary>视口在模型空间的可见矩形。ViewCenter/ViewHeight 是模型坐标，Width/Height 是图纸坐标。</summary>
+        private sealed class ViewportBox
+        {
+            public double Left, Right, Bottom, Top, ViewHeight, Height;
+        }
+
+        private static List<ViewportBox> CollectViewports(Transaction tr, Database db)
+        {
+            var list = new List<ViewportBox>();
+            if (db.LayoutDictionaryId.IsNull) return list;
+
+            var dict = (DBDictionary)tr.GetObject(db.LayoutDictionaryId, OpenMode.ForRead);
+            foreach (DBDictionaryEntry entry in dict)
+            {
+                var layout = tr.GetObject(entry.Value, OpenMode.ForRead, false) as Layout;
+                if (layout == null || layout.ModelType || layout.BlockTableRecordId.IsNull) continue;
+
+                var btr = (BlockTableRecord)tr.GetObject(layout.BlockTableRecordId, OpenMode.ForRead);
+                foreach (ObjectId id in btr)
+                {
+                    if (id.IsErased) continue;
+                    Viewport vp;
+                    try { vp = tr.GetObject(id, OpenMode.ForRead, false) as Viewport; }
+                    catch { continue; }
+                    if (vp == null || vp.Number == 1) continue;
+
+                    try
+                    {
+                        double vh = vp.ViewHeight;
+                        double ph = vp.Height;
+                        if (vh <= 0 || ph <= 0) continue;
+
+                        double pw = vh * (vp.Width / ph);   // 按视口框宽高比换算模型宽度
+                        var c = vp.ViewCenter;
+                        list.Add(new ViewportBox
+                        {
+                            Left = c.X - pw / 2,
+                            Right = c.X + pw / 2,
+                            Bottom = c.Y - vh / 2,
+                            Top = c.Y + vh / 2,
+                            ViewHeight = vh,
+                            Height = ph
+                        });
+                    }
+                    catch { }
+                }
+            }
+            return list;
         }
 
         /// <summary>

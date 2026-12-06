@@ -1161,6 +1161,7 @@
                 "empty_text",
                 "zero_length",
                 "dimensions",
+                "printed_text",
                 "layers",
                 "blocks",
                 "xrefs",
@@ -1184,6 +1185,10 @@
               "type": "string"
             },
             "description": "图层名必须匹配的约定前缀，如 [\"DL-\",\"DLG-\"]；省略则不检查前缀"
+          },
+          "min_printed_text_height": {
+            "type": "number",
+            "description": "纸面最小字高（mm）：按视口比例换算后低于这个值就报 PRINTED_TEXT_TOO_SMALL。默认 2.0。"
           },
           "annotation_ratio": {
             "type": "number",
