@@ -152,7 +152,9 @@ namespace CadAi.Harness
             {
                 ["type"] = g.Key,
                 ["count"] = g.Count(),
-                ["area_sum"] = Math.Round(g.Sum(i => i.Area ?? 0), 4)
+                ["area_sum"] = Math.Round(g.Sum(i => i.Area ?? 0), 4),
+                ["length_sum"] = Math.Round(g.Sum(i => i.Length ?? 0), 4),
+                ["length_count"] = g.Count(i => i.Length.HasValue)
             });
 
             return new JObject

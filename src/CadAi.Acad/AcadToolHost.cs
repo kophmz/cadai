@@ -432,8 +432,9 @@ namespace CadAi.Acad
 
                 total++;
                 var area = Dxf.AreaOf(e);
+                var len = Dxf.LengthOf(e);
                 var t = Dxf.TypeName(e);
-                Accumulate(byType, t, area);
+                Accumulate(byType, t, area, len);
 
                 if (!string.IsNullOrEmpty(f.XDataApp))
                 {
@@ -445,7 +446,7 @@ namespace CadAi.Acad
                             .Where(v => (v.TypeCode >= 1 && v.TypeCode <= 9) || v.TypeCode == 1000 || v.TypeCode == 1001)
                             .Select(Dxf.ValueToString)
                             .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
-                        Accumulate(byValue, string.IsNullOrWhiteSpace(key) ? "(空)" : key, area);
+                        Accumulate(byValue, string.IsNullOrWhiteSpace(key) ? "(空)" : key, area, len);
                     }
                 }
             }
@@ -529,9 +530,11 @@ namespace CadAi.Acad
             public int AreaCount;
             public double AreaMin = double.MaxValue;
             public double AreaMax = double.MinValue;
+            public double LengthSum;
+            public int LengthCount;
         }
 
-        private static void Accumulate(Dictionary<string, Group> map, string key, double? area)
+        private static void Accumulate(Dictionary<string, Group> map, string key, double? area, double? length = null)
         {
             Group g;
             if (!map.TryGetValue(key ?? "(空)", out g))
@@ -547,6 +550,11 @@ namespace CadAi.Acad
                 if (area.Value < g.AreaMin) g.AreaMin = area.Value;
                 if (area.Value > g.AreaMax) g.AreaMax = area.Value;
             }
+            if (length.HasValue)
+            {
+                g.LengthSum += length.Value;
+                g.LengthCount++;
+            }
         }
 
         private static JArray GroupArray(Dictionary<string, Group> map, string keyName)
@@ -561,6 +569,11 @@ namespace CadAi.Acad
                     o["area_avg"] = Math.Round(kv.Value.AreaSum / kv.Value.AreaCount, 4);
                     o["area_min"] = Math.Round(kv.Value.AreaMin, 4);
                     o["area_max"] = Math.Round(kv.Value.AreaMax, 4);
+                }
+                if (kv.Value.LengthCount > 0)
+                {
+                    o["length_sum"] = Math.Round(kv.Value.LengthSum, 4);
+                    o["length_count"] = kv.Value.LengthCount;
                 }
                 arr.Add(o);
             }
