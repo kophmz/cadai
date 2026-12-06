@@ -27,6 +27,26 @@ namespace CadAi.Acad
 
             /// <summary>调用方已超时放弃。出队时看到它就跳过，不再碰图。</summary>
             public volatile bool Cancelled;
+
+            /// <summary>
+            /// 主线程已开始执行这个任务。
+            /// 用来区分两种超时：「没出队」（肯定没写）和「执行中被卡住」（可能写了一半）。
+            /// 出队后、调用 Work() 之前置位，所以它一旦为 true，Work 至少进过一次。
+            /// </summary>
+            public volatile bool Started;
+        }
+
+        /// <summary>
+        /// 调度超时。带 Started：调用方据此判断「图有没有可能被改过」，
+        /// 从而给出 outcome=not_applied 还是 unknown。
+        /// </summary>
+        internal sealed class DispatchTimeoutException : TimeoutException
+        {
+            public bool Started { get; private set; }
+            public DispatchTimeoutException(string message, bool started) : base(message)
+            {
+                Started = started;
+            }
         }
 
         private static readonly ConcurrentQueue<Item> Queue = new ConcurrentQueue<Item>();
@@ -95,6 +115,10 @@ namespace CadAi.Acad
                     // 而缺陷原本是"必然执行"，改后是"理论上极小概率执行"。
                     if (item.Cancelled) continue;
 
+                    // 先置 Started 再执行：这样「超时且 Started=true」一定意味着
+                    // Work 已经开始跑，图有可能被改过一半。
+                    item.Started = true;
+
                     try { item.Work(); }
                     catch { /* 异常已经通过 TaskCompletionSource 传给调用方 */ }
 
@@ -126,10 +150,14 @@ namespace CadAi.Acad
             {
                 // 先标记放弃，再抛。顺序反了（先抛后标记）在极端调度下会漏掉这个标记。
                 item.Cancelled = true;
-                throw new TimeoutException(
+                var started = item.Started;
+                throw new DispatchTimeoutException(
                     "CAD 主线程 " + timeoutMs + "ms 内无响应（可能正被模态对话框或长命令占用）。"
-                    + "如果刚才那条是写操作，它可能已经执行完毕、只是结果没能返回 —— "
-                    + "重试前请先用 check_drawing 或 get_drawing_info 确认现状，不要盲目重试。");
+                    + (started
+                        ? "任务已经开始执行、但没能在期限内结束 —— 如果它是写操作，图上可能已有部分改动，"
+                          + "先 check_drawing 或 get_drawing_info 确认现状，不要盲目重试。"
+                        : "任务还没轮到执行，图纸没有被这次调用改动。"),
+                    started);
             }
 
             try { return tcs.Task.GetAwaiter().GetResult(); }

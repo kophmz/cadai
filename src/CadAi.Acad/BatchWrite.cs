@@ -203,6 +203,7 @@ namespace CadAi.Acad
             if (failed > 0)
             {
                 res["code"] = "BATCH_FAILED";
+                res["outcome"] = "not_applied";   // 整批回滚，图没留半截改动
                 res["error"] = "有 " + failed + " 个目标失败，整批未提交（共 " + items.Count + " 个）";
                 res["suggestion"] = "按 items 里 status=failed 的 error 逐个修正，或先剔掉这些 handle 再重试。";
             }

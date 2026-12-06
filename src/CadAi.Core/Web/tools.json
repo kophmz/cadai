@@ -533,7 +533,7 @@
     "type": "function",
     "function": {
       "name": "draw_entities",
-      "description": "按数组批量绘制几何/文字/表格，一次调用可画多个实体。支持 line、polyline（含圆弧段，用 bulges 给凸度）、circle、arc、ellipse、spline、hatch、block（插入已有块定义）、dimension（对齐/线性标注）、text、mtext、point、table。坐标系为 WCS（未设 UCS 时与 UCS 一致）。每个实体可单独指定线型和线型比例。表格 rows 为二维字符串数组，首行视为表头。",
+      "description": "按数组批量绘制几何/文字/表格，一次调用可画多个实体。支持 line、polyline（含圆弧段，用 bulges 给凸度）、circle、arc、ellipse、spline、hatch、block（插入已有块定义）、dimension（对齐/线性标注）、text、mtext、point、table。坐标系为 WCS（未设 UCS 时与 UCS 一致）。每个实体可单独指定线型和线型比例。返回体带 outcome 三态：applied=已写入；not_applied=确定没写（整批回滚或没轮到执行）；unknown=可能写了一半，先 check_drawing 确认现状再重试。表格 rows 为二维字符串数组，首行视为表头。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1307,7 +1307,7 @@
     "type": "function",
     "function": {
       "name": "apply_ops",
-      "description": "原子批：多个写操作在同一事务执行，任一失败整批回滚。默认 dry_run 只回 plan。可选 tool 见 ops[].tool。",
+      "description": "原子批：多个写操作在同一事务执行，任一失败整批回滚。默认 dry_run 只回 plan。可选 tool 见 ops[].tool。返回体带 outcome 三态：applied=已写入；not_applied=确定没写（整批回滚或没轮到执行）；unknown=可能写了一半，先 check_drawing 确认现状再重试。",
       "parameters": {
         "type": "object",
         "properties": {

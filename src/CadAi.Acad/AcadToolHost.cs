@@ -77,17 +77,36 @@ namespace CadAi.Acad
 
             try
             {
-                return CadDispatcher.Run(() => Execute(tool, args), 180000);
+                var result = CadDispatcher.Run(() => Execute(tool, args), DispatchTimeoutMs);
+
+                // 写工具成功 → applied。读工具不写这个字段，避免噪音。
+                return AcadJournal.IsWriteTool(tool) ? WithOutcome(result, "applied") : result;
+            }
+            catch (CadDispatcher.DispatchTimeoutException ex)
+            {
+                // Started 决定「有没有可能改过图」：没出队 = 一定没改，出队了 = 可能改了一半。
+                return ErrorJson("DISPATCH_TIMEOUT", ex.Message,
+                    ex.Started
+                        ? "任务已开始执行但没在期限内结束，图上可能已有部分改动。先 check_drawing 或 get_drawing_info 确认现状，不要盲目重试。"
+                        : "任务没轮到执行，图纸没有被这次调用改动，可以稍后重发。",
+                    null,
+                    ex.Started ? "unknown" : "not_applied");
             }
             catch (TimeoutException ex)
             {
+                // 兜底：理论上不该走到（Run 抛的是 DispatchTimeoutException），
+                // 但别的路径（比如文档队列）也可能抛普通 TimeoutException。
                 return ErrorJson("DISPATCH_TIMEOUT", ex.Message,
-                    "先 check_drawing 或 get_drawing_info 确认现状，不要盲目重试。");
+                    "先 check_drawing 或 get_drawing_info 确认现状，不要盲目重试。",
+                    null,
+                    "unknown");
             }
             catch (Exception ex)
             {
                 return ErrorJson("TOOL_FAILED_ROLLED_BACK", ex.Message,
-                    "事务已回滚，图纸没有留下半截改动，可以修正参数后重发。");
+                    "事务已回滚，图纸没有留下半截改动，可以修正参数后重发。",
+                    null,
+                    "not_applied");
             }
         }
 
@@ -175,7 +194,8 @@ namespace CadAi.Acad
                         // 半截修改绝不能留在数据库里
                         try { tr.Abort(); } catch { }
                         return ErrorJson("TOOL_FAILED_ROLLED_BACK", tool + " 执行失败：" + ex.Message,
-                            "事务已回滚，图纸没有留下半截改动，可以修正参数后重发。");
+                            "事务已回滚，图纸没有留下半截改动，可以修正参数后重发。",
+                            null, "not_applied");
                     }
                 }
             }
@@ -694,9 +714,43 @@ namespace CadAi.Acad
             return ErrObj("UNKNOWN", msg, null, null).ToString(Formatting.None);
         }
 
-        private static string ErrorJson(string code, string msg, string suggestion = null, JObject detail = null)
+        /// <summary>
+        /// 调度期限。默认 180 秒；测试时用 CADAI_DISPATCH_TIMEOUT_MS 调短，
+        /// 否则验一次超时要真等 3 分钟。
+        /// </summary>
+        private static readonly int DispatchTimeoutMs = ReadDispatchTimeout();
+
+        private static int ReadDispatchTimeout()
         {
-            return ErrObj(code, msg, suggestion, detail).ToString(Formatting.None);
+            var s = Environment.GetEnvironmentVariable("CADAI_DISPATCH_TIMEOUT_MS");
+            int v;
+            if (!string.IsNullOrEmpty(s) && int.TryParse(s, out v) && v >= 1000) return v;
+            return 180000;
+        }
+
+        /// <summary>
+        /// 给成功返回体补 outcome。解析失败、或已经带 error 时原样返回，不覆盖。
+        /// </summary>
+        private static string WithOutcome(string json, string outcome)
+        {
+            if (string.IsNullOrEmpty(json)) return json;
+            var t = json.TrimStart();
+            if (t.Length == 0 || t[0] != '{') return json;
+            try
+            {
+                var o = JObject.Parse(json);
+                if (o["error"] != null) return json;
+                o["outcome"] = outcome;
+                return o.ToString(Formatting.None);
+            }
+            catch { return json; }
+        }
+
+        private static string ErrorJson(string code, string msg, string suggestion = null, JObject detail = null, string outcome = null)
+        {
+            var o = ErrObj(code, msg, suggestion, detail);
+            if (!string.IsNullOrEmpty(outcome)) o["outcome"] = outcome;
+            return o.ToString(Formatting.None);
         }
 
         /// <summary>兼容旧调用：只有一句话，code 记 UNKNOWN。</summary>
