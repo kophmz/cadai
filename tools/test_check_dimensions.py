@@ -41,15 +41,25 @@ def check(name: str, cond: bool, payload=None):
             print("        " + json.dumps(payload, ensure_ascii=False)[:700])
 
 
-def com_set_texts(pairs):
+def com_set_texts(pairs, retries=4):
+    """CAD 刚启动或刚跑完上一个脚本时，Documents 会短暂拿不到，必须重试。"""
+    import time
     import win32com.client
-    acad = win32com.client.GetActiveObject("AutoCAD.Application")
-    try:
-        doc = acad.ActiveDocument
-    except Exception:
-        doc = acad.Documents.Item(0)
-    for h, t in pairs:
-        doc.HandleToObject(h).TextOverride = t
+    last = None
+    for _ in range(retries):
+        try:
+            acad = win32com.client.GetActiveObject("AutoCAD.Application")
+            try:
+                doc = acad.ActiveDocument
+            except Exception:
+                doc = acad.Documents.Item(0)
+            for h, t in pairs:
+                doc.HandleToObject(h).TextOverride = t
+            return
+        except Exception as e:
+            last = e
+            time.sleep(2)
+    raise last
 
 
 def main() -> int:
@@ -76,17 +86,18 @@ def main() -> int:
            [[0, 80], [100, 80], [50, 100]],
            [[0, 120], [100, 120], [50, 140]],
            [[0, 160], [100, 160], [50, 180]]]
+    pts = pts + [[[0, 200], [100, 200], [50, 220]]]
     r = cad.call("draw_entities", {"layer": "DIMR",
                                    "entities": [{"kind": "dimension", "points": p} for p in pts]})
     hs = list(r["data"].get("handles") or [])
-    check("画了 5 个标注", len(hs) == 5, r["data"])
-    if len(hs) < 5:
+    check("画了 6 个标注", len(hs) == 6, r["data"])
+    if len(hs) < 6:
         return 1
 
-    # 0=正常Ø150 1=重复ØØ 2=重复R R 3=含^ 4=正常R50
+    # 0=正常Ø150 1=重复ØØ 2=重复R R 3=含^ 4=正常R50 5=带<>（不脱钩）
     try:
         com_set_texts([(hs[0], "Ø150"), (hs[1], "ØØ150"), (hs[2], "R R50"),
-                       (hs[3], "100^2"), (hs[4], "R50")])
+                       (hs[3], "100^2"), (hs[4], "R50"), (hs[5], "<>±0.1")])
         print("   [COM] 文字已写入")
     except Exception as e:
         print(f"   [COM 失败] {e} → 标未实测")
@@ -122,6 +133,15 @@ def main() -> int:
 
     check("TEXT_CARET_CODE 报出", len(ct) >= 1, fs)
     check("含 ^ 命中", hs[3] in ct_handles, {"want": hs[3], "got": ct_handles})
+
+    st = by_code.get("DIMENSION_STALE") or []
+    st_handles = []
+    for f in st:
+        st_handles += ((f.get("detail") or {}).get("handles") or [])
+    check("DIMENSION_STALE 报出", len(st) >= 1, fs)
+    check("手改 Ø150 被列为脱钩", hs[0] in st_handles, st_handles)
+    check("带 <> 的不算脱钩", hs[5] not in st_handles, {"want_not": hs[5], "got": st_handles})
+    check("脱钩是 info 级", all(f.get("severity") == "info" for f in st), [f.get("severity") for f in st])
 
     print("\n2) 两条规则都是 warning（不让 ok 变 false）")
     sev = [f.get("severity") for f in fs if f.get("code") in

@@ -75,6 +75,7 @@ namespace CadAi.Acad
             var orphanRef = new List<string>();
             var proxies = new List<string>();
             var xrefStatus = new List<JObject>();
+            var dimStale = new List<string>();
             var dimDoublePrefix = new List<string>();
             var dimCaret = new List<string>();
 
@@ -149,6 +150,10 @@ namespace CadAi.Acad
 
                             // ^ 是 MTEXT 的堆叠控制符，出现在标注文字里多半是手误
                             if (dt.IndexOf('^') >= 0) dimCaret.Add(handle);
+
+                            // 文字与测量值脱钩：非空且不含 <> 占位。
+                            // 手改文字是合法用法，只列清单（info），不报警。
+                            if (dt.IndexOf("<>", StringComparison.Ordinal) < 0) dimStale.Add(handle);
                         }
                     }
                 }
@@ -264,6 +269,14 @@ namespace CadAi.Acad
                     "零长度/退化几何 " + zeroLen.Count + " 个（线段长度 0、圆半径 0、弧起止角相同）",
                     "这类对象看不见却会被统计，建议 delete_entity 清掉；先 query_entity 核对。",
                     Handles("handles", zeroLen));
+
+            // 脱钩只列清单，用 info：手改文字是合法用法，不该让 ok 变 false，也不该当问题报。
+            if (dimStale.Count > 0)
+                Add("DIMENSION_STALE", "info",
+                    "标注文字与测量值脱钩 " + dimStale.Count + " 处（手改过文字，且没保留 <> 占位）",
+                    "这是合法用法，列出来只为提醒：后续改了几何，这些标注不会自动跟着变。"
+                    + "要恢复跟随测量值，把文字改回 <> 或清空。",
+                    Handles("handles", dimStale));
 
             // 标注两条都用 warning：不让以前能过的图因为新规则突然 ok=false。
             if (dimDoublePrefix.Count > 0)
