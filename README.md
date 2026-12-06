@@ -3,7 +3,7 @@
 在 AutoCAD 里用自然语言读写图纸：查实体、做统计、批量绘制、移动/旋转/缩放、改图层颜色、删除、撤销。
 
 - 面板直接停靠在 CAD 里，不用切窗口
-- 40 个工具，读、算、改、画、审都有
+- 41 个工具，读、算、改、画、审都有
 - 写操作默认先预览，批量改动全成或全不写
 - 支持 DeepSeek / 通义千问 / 智谱 / 混元 / MiniMax / Kimi，也可自定义
 
@@ -104,7 +104,7 @@ dotnet build src\CadAi.Acad\CadAi.Acad.csproj -c Release -t:Rebuild -f net8.0-wi
 
 ---
 
-## 功能清单（40 个工具）
+## 功能清单（41 个工具）
 
 以下按 `src/CadAi.Core/Web/tools.json` 的实际 schema 逐项核对。
 

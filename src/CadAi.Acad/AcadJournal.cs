@@ -129,6 +129,7 @@ namespace CadAi.Acad
                 case "apply_ops":
                 case "set_layer_state":
                 case "set_style_font":
+                case "trace_boundary":   // 只有 write=true 才真写，见 TryCapture 的特判
                     return true;
                 default:
                     return false;
@@ -143,6 +144,13 @@ namespace CadAi.Acad
         /// </summary>
         public static Entry TryCapture(Document doc, string tool, JObject args)
         {
+            // trace_boundary 默认只读（write=false），只在真写时才需要快照
+            if (tool == "trace_boundary")
+            {
+                var w = args == null ? null : args["write"];
+                if (w == null || w.Type == JTokenType.Null || !w.Value<bool>()) return null;
+            }
+
             if (!IsWriteTool(tool)) return null;
 
             var entry = new Entry { Tool = tool, At = DateTime.Now };

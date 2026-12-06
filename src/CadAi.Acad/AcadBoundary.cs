@@ -119,7 +119,8 @@ namespace CadAi.Acad
 
             var db = doc.Database;
             var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
-            var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForWrite);
+            // 写到当前空间：在布局里追踪就写进布局，不强行塞进模型空间
+            var ms = (BlockTableRecord)tr.GetObject(db.CurrentSpaceId, OpenMode.ForWrite);
 
             foreach (DBObject o in found)
             {
