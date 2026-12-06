@@ -9,6 +9,20 @@
 
 ---
 
+## 下载安装
+
+不想自己编译，直接下打包好的：[Releases](https://github.com/kophmz/cadai/releases/latest)
+
+1. 解压 `CADAI.zip` 到任意目录（路径别带空格，别放 C 盘根目录）
+2. 运行 `install-autoload.bat` —— 它只在 `%APPDATA%\Autodesk\ApplicationPlugins\` 建一个指向该目录的**链接**，不拷贝文件
+3. 重启 AutoCAD，命令行敲 `AICHAT` 打开面板（`AISTATUS` 看状态）
+
+配置、API key、自己写的 skills 都在解压目录的 `users\` 下，跟着文件夹走。换机器或挪了路径，重跑一次 `install-autoload.bat` 即可，key 不用重填。
+
+> 打包产物里不含 `users\config.json`（含 API key）、`runtime.json`、`baseline`——`package.cmd` 会在命中这些文件时直接失败。
+
+---
+
 ## 兼容版本
 
 按运行时分成两个包，都只支持 x64：
