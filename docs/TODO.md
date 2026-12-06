@@ -233,3 +233,54 @@ commit `eeb3e8e`（2026-11-25）。32 条断言全过，四项回归全过，`ro
 - 「已否决」不再重提：`fillet`/`trim`、合并 36 工具、Discovery 模式、暴露 LISP 执行、
   文件快照回滚、删除/改名/写二进制、PDF 文本解析、会话持久化、`net10.0-windows`、
   黑名单逃生阀、cadnav 链接、T6 op_id、T10、T12、T13、D3。
+
+---
+
+## 5 · v4 · 2026-12-06 优化方案落档（T22–T37）
+
+> 来源：`docs/CadAI优化方案-20261205.md`（第五轮复核版）+ `docs/CadAI优化工作流程表-20261206.md`。
+> 决策：`DECISIONS.md` D-5~D-10。**一步一个提交，验收不过不进下一步。**
+> 开工前对照两份文档列改动点，收工前跑 `check_drawing`。
+
+### 第一批（不需要真机验证前置）
+
+| 编号 | 项 | W | 前置 | 验收标准 |
+|---|---|---|---|---|
+| **T22** | `get_entities_stats` 补长度汇总 | W03 | W02 | `length_sum` 与 <200 实体图层的 `measure.total_length` 一致；>200 图层 `length_count == find_entities.total_matches`；面积/数量字段与改前逐字节一致 |
+| **T23** | 拆开 `UNKNOWN`（7 个出口） | W04 | W02 | 7 个 code 与方案表一致；`StepTitles.Failed` 仍判失败；成功路径返回体逐字节不变；文档工具 3 个码单独构造 |
+| **T24** | `check_drawing` coverage 补空间维度 | W05 | W02 | 传 requirements 全通过时 note 仍有「布局未检查」；无布局时 note 与改前逐字节一致 |
+| **T25** | `list_system_variables` | W06 | W02 | 7 个默认变量与 `GetVariable` 一致；白名单外 → `INVALID_ARGS`；工具数 36→37 |
+| — | 第一批收尾 | W07 | T22~T25 | 11 个脚本全过；路由对照 W02 基线；MCP `tools/list`=37 |
+
+### 第二批
+
+| 编号 | 项 | W | 前置 | 验收标准 |
+|---|---|---|---|---|
+| **T26** | A2①：`Dxf.TextOf` 认标注 | W08 | 验证序 1 | `find_entities text_contains` 搜到标注；`inspect diff` 报出标注文字变化；旧 snapshot 被拒 |
+| **T27** | A2②：两条标注文字规则 | W09 | T26 | 正反例；不传 checks 时 `ok` 语义不变；`test_check_requirements.py` 的 8/7 改 9/8 |
+| **T28** | A1②：`outcome` 三态 | W10 | T23 + 验证序 2 | 写工具超时 → `unknown`+`retryable:false`；handle 不存在 → `not_applied` |
+| **T29** | `get_layer_inventory` | W11 | T22 | 每层实体数 = `get_drawing_info`；类型分布 = `get_entities_stats(layer)`；线型/线宽覆盖计数 |
+| **T30** | `get_block_inventory` | W12 | W02 | 属性值集合与逐个 `query_entity` 一致（验证序 3）；动态块归真名 |
+| **T31** | xref 状态补全 | W13 | W02 | 正常附着 resolved+exists；改名后 unresolved+not exists 且 finding 恰好 1 条；无 xref 图返回体不变 |
+| — | 第二批收尾 | W14 | T26~T31 | 全量脚本；路由对照；MCP 数量一致；真图冒烟 |
+
+### 第三批
+
+| 编号 | 项 | W | 前置 | 验收标准 |
+|---|---|---|---|---|
+| **T32** | A2③④：其余三条标注规则 | W15 | T26/T27/T25 | 三条规则各正反例；`DIMENSION_STALE` 用 `info` 级 |
+| **T33** | B6 跨文件签名级对比 | W16 | T26 | 加 3 删 2 → added 3/removed 2；移动 1 个 → 1 加 1 减；同图 diff 逐字节不变 |
+| **T34** | `find_gaps` | W17 | W02 | 差 0.5 容差 1 → 近失 1；孤立线 → 悬空 2；闭合矩形 → 0；排除图层生效 |
+| **T35** | `trace_boundary` | W18 | 验证序 4 | 探针通过才做；不通过按 ADR 写「不做」 |
+| **T36** | B8 描述补全 + `DATALINK` | W19 | W02 | 600 行表 → `cells_truncated:true` 且描述可见；链接表读回源路径 |
+| **T37** | A5 Anthropic `cache_control` | W20 | 有 Anthropic 端点 | 第二轮 `cache_hit` 非零；DeepSeek 路径 `cache_hit` 与改前一致 |
+| — | 总收尾 | W21 | 以上 | 决策/待办/文档/出包/记忆 |
+
+### 搁置与不做
+
+| 项 | 状态 |
+|---|---|
+| A4 `ClaimDetector` 对账 | **已完整实现**，不需改动（方案 §3 A4） |
+| W18 `trace_boundary` | 验证序 4 不通过则不做，按 ADR 记录 |
+| W20 A5 | 没有 Anthropic 直连端点则挂起 |
+| W05 让 check 真去查布局 | 不在范围（要给 `AllEntities` 加空间参数，所有调用方跟着变） |

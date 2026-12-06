@@ -44,6 +44,40 @@
 
 **推论（重要）**：分片索引表的准确性是唯一命门。新增分片 / 改名 / 拆分，**必须同步改索引表**，否则细节等于不存在。
 
+### D-5 B1 做成独立工具 `get_layer_inventory`
+
+**内容**：不扩展 `get_drawing_info`，新增 `get_layer_inventory`，一次返回全图层的类型分布 + 线型/线宽显式覆盖计数。
+
+**为什么**：`get_drawing_info` 的返回体进每轮图纸快照，往里加字段等于每轮都多付 token，还可能扰动 DeepSeek 的前缀缓存（`ChatSession.cs:169-171` 的实测：system 里变一处，命中从 2176 掉到 0）。
+
+### D-6 B6 定位写窄为「同坐标系两版图的增删对比」
+
+**内容**：走 `inspect` 的 `mode=diff` + `baseline`，不新增工具名；`tools.json` 描述必须写明局限：移动=一加一减、整图平移或缩放=结果无意义、块内改动检测不到、线型线宽改动检测不到、标注文字改动（W08 前）检测不到。
+
+**为什么**：`Record()` 五字段（类型/图层/颜色/包围盒/文字哈希）全部与 handle 无关，跨图可比；但粒度只到包围盒，名字起成 `compare_drawings` 会让模型过度信任。
+
+### D-7 A2 用一个规则名 `dimensions`
+
+**内容**：`checks` 枚举只加 `dimensions` 一个值，多种 finding 码（`DIMENSION_DOUBLE_PREFIX` / `TEXT_CARET_CODE` / `DIMENSION_STALE` / `ANNOTATION_TOO_SMALL` / `PRINTED_TEXT_TOO_SMALL`）都挂在它下面。
+
+**为什么**：规则名数组在 `AcadCheck.cs:349`、`:395` 硬编码两遍，`tools.json` 的 enum 是封闭的。名字越少，三处同步的漂移面越小。
+
+### D-8 `outcome` 不给 `ErrObj` 默认值
+
+**内容**：只在语义确定的出口显式写 `outcome`，`ErrObj` / `ErrorJson` 默认不写。
+
+**为什么（12-06 复核证据）**：`ErrorJson(string msg)` 这个兜底被 `Invoke` 的超时 catch 调用（`AcadToolHost.cs:65-68`、`:75-78`），超时是 `unknown` 不是 `not_applied`。给默认值会把「不知道」写成「没写」，方向反了。
+
+### D-9 `set_units` / `purge_unused` 保持现状，不入账簿
+
+**内容**：两者继续算「改过图」（收尾要求 `check_drawing`），但 `undo` 撤不了；在 `tools.json` 描述里写明「不可 undo」。
+
+**为什么**：`purge_unused` 有 `confirm` 门控，`set_units` 返回 `units_before`，风险都不高；入账簿要给 `AcadJournal.IsWriteTool` 加两条并处理恢复语义，收益不抵成本。
+
+### D-10 方案 §4.4 与 §5 一并进已否决清单
+
+**内容**：见 §3 末尾新增行。免得以后再被提一遍。
+
 ---
 
 ## 2 · 待你回答
@@ -86,6 +120,15 @@
 | `array` 阵列（T12） | 11-25 | `apply_ops` 已能做 3×4，省 token 不是必须 |
 | 32 位 x86 包（T13） | 11-25 | 2026 年没有 32 位 CAD 用户 |
 | AutoCAD LT 支持（D3） | 11-25 | LT 不支持 .NET 插件，等于重写传输层 |
+| 领域符号库（机械件/建筑房间/P&ID） | 12-06 | 领域知识该走 `skills` 机制由用户维护，不硬编码进工具。参考项目铺 250 个工具，我们 36 个是克制 |
+| `layer_merge` / `layer_rename` | 12-06 | 改图层名是高危操作（xref 引用、块内图层、图层状态全连动），要做就得先有文档级 revision |
+| `run_command` / `system_run_lisp` | 12-06 | 没有逃生口是优势；三家都为它写护栏，不值得开口子（LISP 执行已单列否决） |
+| 3D solid 工具 | 12-06 | AgentCAD 花约 4500 行做完又全删（ADR-003），实测 mixed |
+| ISO 5457 等图框模板体系 | 12-06 | 国标 GB/T 与 ISO 不是一套，零复用价值 |
+| 会话指标 / 成本脚注 | 12-06 | 内嵌面板场景，遥测诉求与 MCP 服务端不同 |
+| 审批弹窗 | 12-06 | `confirm` 参数已够；MCP 场景弹模态框会卡死主线程 |
+| 文档级 revision 推广到全部写工具 | 12-06 | T5 `plan_token` 已覆盖 `dry_run→apply` 窗口；推广属新范围，需单独决策，不当既定建议 |
+| 表格写入（`create_table` / `edit_table`） | 12-06 | AI 做表格排版出错率高于其他工具 |
 
 ---
 
