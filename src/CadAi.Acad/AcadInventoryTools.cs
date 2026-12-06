@@ -51,15 +51,19 @@ namespace CadAi.Acad
                 try
                 {
                     var lt = ent.Linetype;
+                    // ByBlock 也是「跟随块」，不是自己指定的；块参照的默认值就是 ByBlock，
+                    // 只排除 ByLayer 会把所有块参照都算成显式指定
                     if (!string.IsNullOrEmpty(lt) &&
-                        !string.Equals(lt, "ByLayer", StringComparison.OrdinalIgnoreCase))
+                        !string.Equals(lt, "ByLayer", StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(lt, "ByBlock", StringComparison.OrdinalIgnoreCase))
                         s.LinetypeOverride++;
                 }
                 catch { }
 
                 try
                 {
-                    if (ent.LineWeight != LineWeight.ByLayer) s.LineWeightOverride++;
+                    if (ent.LineWeight != LineWeight.ByLayer && ent.LineWeight != LineWeight.ByBlock)
+                        s.LineWeightOverride++;
                 }
                 catch { }
             }

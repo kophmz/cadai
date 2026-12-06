@@ -404,10 +404,19 @@ namespace CadAi.Acad
 
             lock (FileGate)
             {
-                if (AllowedDirs.Count == 0)
+                // 图纸目录永远放行，不是「只在第一次」：换一张不同目录的图也要能用。
+                // 以前只在 AllowedDirs 为空时加一次，第二张图落在别的目录就要求用户确认，
+                // 与描述里「图纸目录默认放行」不符。
+                var dd = DrawingDir(doc);
+                if (!string.IsNullOrEmpty(dd))
                 {
-                    var dd = DrawingDir(doc);
-                    if (!string.IsNullOrEmpty(dd)) AllowedDirs.Add(Path.GetFullPath(dd));
+                    var full = Path.GetFullPath(dd);
+                    bool has = false;
+                    foreach (var x in AllowedDirs)
+                    {
+                        if (string.Equals(x, full, StringComparison.OrdinalIgnoreCase)) { has = true; break; }
+                    }
+                    if (!has) AllowedDirs.Add(full);
                 }
 
                 foreach (var root in AllowedDirs)

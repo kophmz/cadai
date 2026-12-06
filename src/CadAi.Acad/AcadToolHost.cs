@@ -66,7 +66,8 @@ namespace CadAi.Acad
                 catch (TimeoutException ex)
                 {
                     return ErrorJson("DOC_TOOL_TIMEOUT", ex.Message,
-                        "图纸操作没在期限内完成，可能被模态对话框占住。关掉对话框后先用 get_drawing_info 确认现状，不要盲目重发写操作。");
+                        "图纸操作没在期限内完成，可能被模态对话框占住。关掉对话框后先用 get_drawing_info 确认现状，不要盲目重发写操作。",
+                        null, "unknown");   // 超时时任务可能已经改了一半，不能断言没改
                 }
                 catch (Exception ex)
                 {
@@ -109,10 +110,12 @@ namespace CadAi.Acad
             }
             catch (Exception ex)
             {
-                return ErrorJson("TOOL_FAILED_ROLLED_BACK", ex.Message,
-                    "事务已回滚，图纸没有留下半截改动，可以修正参数后重发。",
-                    null,
-                    "not_applied");
+                // 这里是 Invoke 的兜底：异常可能来自事务内（Execute 的 catch 已经 Abort 过），
+                // 也可能来自事务外的工具（purge_unused / set_units 直接改库，Purge 多轮中途
+                // 抛异常回不去）。所以不能断言「已回滚」，也不能给 outcome —— 让调用方自己查。
+                return ErrorJson("TOOL_FAILED", ex.Message,
+                    "工具执行失败。事务内的改动会回滚；purge_unused / set_units 这类在事务外改库的"
+                    + "可能已部分生效。先用 get_drawing_info 确认现状，再决定是否重试。");
             }
         }
 
@@ -271,7 +274,8 @@ namespace CadAi.Acad
                 ["modelspace_total"] = total,
                 ["by_type"] = ToCountArray(byType, "type"),
                 ["layers"] = layers,
-                ["blocks"] = blocks,
+                // 以前只算 blocks_truncated 却没真截断，字段名不副实
+                ["blocks"] = blocks.Count > 100 ? new JArray(blocks.Take(100).ToArray()) : blocks,
                 ["blocks_truncated"] = blocks.Count > 100,
                 ["current_layer"] = CurrentLayerName(db),
                 ["selection_count"] = SelectionCount(doc),
