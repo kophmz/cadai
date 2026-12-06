@@ -299,6 +299,10 @@ namespace CadAi.Acad
         {
             var f = Filter.From(a);
 
+            // space：model（默认）/ layout / all。布局里的实体以前完全够不到。
+            var space = (a["space"] ?? "model").ToString().Trim().ToLowerInvariant();
+            if (space != "layout" && space != "all") space = "model";
+
             // 全图返回没意义，也容易把上下文撑爆
             if (!f.HasAny)
                 return ErrObj("FILTER_REQUIRED",
@@ -311,12 +315,15 @@ namespace CadAi.Acad
             int matched = 0;
             bool truncated = false;
 
-            foreach (var e in AllEntities(tr, doc))
+            foreach (var kv in EntitiesIn(tr, doc, space))
             {
+                var e = kv.Key;
                 if (!f.Match(e, tr)) continue;
                 matched++;
                 if (arr.Count >= limit) { truncated = true; continue; }
-                arr.Add(Brief(e, tr));
+                var item = Brief(e, tr);
+                if (space != "model") item["space"] = kv.Value;
+                arr.Add(item);
             }
 
             return new JObject
@@ -324,6 +331,7 @@ namespace CadAi.Acad
                 ["total_matches"] = matched,
                 ["returned"] = arr.Count,
                 ["truncated"] = truncated,
+                ["space"] = space,
                 ["matches"] = arr
             };
         }
@@ -541,6 +549,47 @@ namespace CadAi.Acad
         }
 
         // ---------- 公共小工具 ----------
+
+        /// <summary>
+        /// 按空间枚举实体。space = model / layout / all。
+        /// 布局实体以前完全够不到（find_entities 只扫模型空间），这里补上。
+        /// 返回值带空间名：模型是 "model"，布局是布局名。
+        /// </summary>
+        private static IEnumerable<KeyValuePair<Entity, string>> EntitiesIn(Transaction tr, Document doc, string space)
+        {
+            var db = doc.Database;
+            var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+
+            if (space != "layout")
+            {
+                var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+                foreach (ObjectId id in ms)
+                {
+                    if (id.IsErased) continue;
+                    Entity e = null;
+                    try { e = tr.GetObject(id, OpenMode.ForRead, false) as Entity; } catch { }
+                    if (e != null) yield return new KeyValuePair<Entity, string>(e, "model");
+                }
+                if (space != "all") yield break;
+            }
+
+            if (db.LayoutDictionaryId.IsNull) yield break;
+            var dict = (DBDictionary)tr.GetObject(db.LayoutDictionaryId, OpenMode.ForRead);
+            foreach (DBDictionaryEntry entry in dict)
+            {
+                var lay = tr.GetObject(entry.Value, OpenMode.ForRead, false) as Layout;
+                if (lay == null || lay.ModelType || lay.BlockTableRecordId.IsNull) continue;
+
+                var btr = (BlockTableRecord)tr.GetObject(lay.BlockTableRecordId, OpenMode.ForRead);
+                foreach (ObjectId id in btr)
+                {
+                    if (id.IsErased) continue;
+                    Entity e = null;
+                    try { e = tr.GetObject(id, OpenMode.ForRead, false) as Entity; } catch { }
+                    if (e != null) yield return new KeyValuePair<Entity, string>(e, lay.LayoutName ?? entry.Key);
+                }
+            }
+        }
 
         private static IEnumerable<Entity> AllEntities(Transaction tr, Document doc)
         {

@@ -272,7 +272,7 @@ commit `eeb3e8e`（2026-11-25）。32 条断言全过，四项回归全过，`ro
 | **T33** ✅ | B6 跨文件签名级对比 | W16 | T26 | ✅ 13 项全过；加3删2→3/2；同图仍走 handle 分支报 modified |
 | **T34** ✅ | `find_gaps` | W17 | W02 | ✅ 14 项全过；网格分桶；近失/悬空/闭合/图层排除/truncated 全验 |
 | **T35** ✅ | `trace_boundary` | W18 | 验证序 4 | ✅ 10 项全过；验证序 4 通过（不弹框，只扫可见范围）；闭合性用边匹配校验 |
-| **T36** ✅ | B8 描述补全 + `DATALINK` | W19 | W02 | ✅ 6 项全过；600 行→cells_truncated；DATALINK 源路径改用 ConnectionString（编译通过）；运行时未验证——样本表格在布局里，现有工具拿不到布局实体 handle |
+| **T36** ✅ | B8 描述补全 + `DATALINK` | W19 | W02 | ✅ 6 项全过；600 行→cells_truncated；DATALINK 源路径改用 ConnectionString（编译通过）；**已实测**（加 `find_entities space=layout` 后）：name=Piping Details、source=...mass-balance.xls!Sheet1 |
 | **T37** ⏸ | A5 Anthropic `cache_control` | W20 | 有 Anthropic 端点 | **挂起**：本机只有 DeepSeek，无 Anthropic 直连端点；见 `DECISIONS.md` D-11。改法已定，有端点后改一处即可 |
 | — | 总收尾 | W21 | 以上 | 决策/待办/文档/出包/记忆 |
 

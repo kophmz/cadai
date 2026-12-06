@@ -188,6 +188,11 @@
       "parameters": {
         "type": "object",
         "properties": {
+          "space": {
+            "type": "string",
+            "enum": ["model", "layout", "all"],
+            "description": "在哪个空间找。model=模型空间（默认），layout=所有布局的图纸空间，all=两边都找。布局里找到的结果会带 space 字段（布局名）。"
+          },
           "layer": {
             "type": "string",
             "description": "图层名，精确匹配（不区分大小写）"
