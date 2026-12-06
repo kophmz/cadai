@@ -125,6 +125,9 @@ namespace CadAi.Acad
                         {
                             if (j == i) continue;
                             var q = eps[j];
+                            // 同一实体的两个端点（短线）不能互为邻居：
+                            // 否则 0.5 长的线在容差 1 下会自己跟自己「接上」，两端都不算悬空
+                            if (string.Equals(p.Handle, q.Handle, StringComparison.OrdinalIgnoreCase)) continue;
                             var ddx = p.X - q.X;
                             var ddy = p.Y - q.Y;
                             var d = Math.Sqrt(ddx * ddx + ddy * ddy);

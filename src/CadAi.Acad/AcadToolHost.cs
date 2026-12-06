@@ -79,8 +79,14 @@ namespace CadAi.Acad
             {
                 var result = CadDispatcher.Run(() => Execute(tool, args), DispatchTimeoutMs);
 
-                // 写工具成功 → applied。读工具不写这个字段，避免噪音。
-                return AcadJournal.IsWriteTool(tool) ? WithOutcome(result, "applied") : result;
+                // 写工具「真有副作用」才标 applied。预览（dry_run）、只读分支（trace_boundary
+                // write=false）、命中 0 次都不能算 applied，否则模型会以为图已经改了。
+                var hasEffect = false;
+                if (AcadJournal.IsWriteTool(tool))
+                {
+                    try { hasEffect = AcadJournal.HasEffect(JObject.Parse(result)); } catch { }
+                }
+                return hasEffect ? WithOutcome(result, "applied") : result;
             }
             catch (CadDispatcher.DispatchTimeoutException ex)
             {

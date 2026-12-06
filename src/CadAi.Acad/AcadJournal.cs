@@ -330,7 +330,7 @@ namespace CadAi.Acad
         }
 
         /// <summary>预演 / 整批回滚 / 一个都没改成功 = 没有可撤销的改动。</summary>
-        private static bool HasEffect(JObject r)
+        internal static bool HasEffect(JObject r)
         {
             var dry = r["dry_run"];
             if (dry != null && dry.Type == JTokenType.Boolean && dry.Value<bool>()) return false;
@@ -364,6 +364,11 @@ namespace CadAi.Acad
                 // transform 的 set_layer 之类只改属性，succeeded 会计数，不会落到这里
                 if (NumOf(r, "failed") > 0) return false;
             }
+
+            // trace_boundary：written=false 就是只读探测，没写任何东西
+            var written = r["written"];
+            if (written != null && written.Type == JTokenType.Boolean && !written.Value<bool>()) return false;
+
             return true;
         }
 
