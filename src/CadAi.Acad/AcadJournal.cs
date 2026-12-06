@@ -365,8 +365,13 @@ namespace CadAi.Acad
                 && r["matched_entities"] != null)
                 return false;
 
-            // 图层状态工具：turned_on / thawed / unlocked 三个计数全 0 = 一个开关都没动
-            if (r["turned_on"] != null || r["thawed"] != null || r["unlocked"] != null)
+            // 图层状态工具：changed 是最权威的「改了几个图层」（冻结/锁定也计入）
+            if (r["changed"] != null)
+            {
+                if (NumOf(r, "changed") == 0) return false;
+            }
+            // 老返回体没有 changed：退回看 turned_on / thawed / unlocked
+            else if (r["turned_on"] != null || r["thawed"] != null || r["unlocked"] != null)
             {
                 if (NumOf(r, "turned_on") + NumOf(r, "thawed") + NumOf(r, "unlocked") == 0)
                     return false;

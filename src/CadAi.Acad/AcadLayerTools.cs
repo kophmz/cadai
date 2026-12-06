@@ -105,6 +105,9 @@ namespace CadAi.Acad
                 ["thawed"] = thawed,
                 ["unlocked"] = unlocked,
                 ["skipped"] = skipped,
+                // 实际改了几个图层。turned_on/thawed/unlocked 只统计「开/解冻/解锁」三个方向，
+                // 冻结和锁定不计数——只看那三个会把「冻结一批层」误判成没动过，进不了撤销账。
+                ["changed"] = touched.Count,
                 ["layers_changed"] = new JArray(touched.ToArray()),
                 ["note"] = "只改了图层开关状态，没有动实体；要落盘请再 save_drawing"
             };

@@ -184,7 +184,9 @@ def resolve_token(port: int | None = None) -> str:
 
 def http_get(port: int, path: str, timeout: float = PROBE_TIMEOUT) -> dict | None:
     headers = {}
-    if path.startswith("/api/tool"):
+    # 服务端对所有 /api/* 都校验令牌（health 除外），探测类请求也得带，
+    # 否则 401 会被当成「没有实例」——status 就是这么误判过。
+    if path.startswith("/api/") and path != "/api/health":
         token = resolve_token(port)
         if token:
             headers["X-CadAI-Token"] = token
