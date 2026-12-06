@@ -98,5 +98,124 @@ namespace CadAi.Acad
             public readonly Dictionary<string, int> Types =
                 new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         }
+
+        // ---------- get_block_inventory ----------
+
+        private JObject GetBlockInventory(Transaction tr, Document doc, JObject a)
+        {
+            bool withAttrs = a["include_attributes"] != null
+                && a["include_attributes"].Type != JTokenType.Null
+                && a["include_attributes"].Value<bool>();
+
+            var db = doc.Database;
+            var bt = (BlockTable)tr.GetObject(db.BlockTableId, OpenMode.ForRead);
+            var ms = (BlockTableRecord)tr.GetObject(bt[BlockTableRecord.ModelSpace], OpenMode.ForRead);
+
+            var map = new Dictionary<string, BlockStat>(StringComparer.OrdinalIgnoreCase);
+            int totalRefs = 0;
+
+            foreach (ObjectId id in ms)
+            {
+                if (id.IsErased) continue;
+                BlockReference br;
+                try { br = tr.GetObject(id, OpenMode.ForRead, false) as BlockReference; }
+                catch { continue; }
+                if (br == null) continue;
+
+                totalRefs++;
+                var name = RealBlockName(br, tr) ?? "(未知)";
+                BlockStat s;
+                if (!map.TryGetValue(name, out s)) { s = new BlockStat(); map[name] = s; }
+                s.References++;
+
+                try { if (br.IsDynamicBlock) s.Dynamic = true; } catch { }
+
+                if (!withAttrs) continue;
+
+                // 属性：只收非空值，按 tag 归到去重集合里（同一个块多次插入，值通常不同）
+                try
+                {
+                    foreach (ObjectId aid in br.AttributeCollection)
+                    {
+                        var at = tr.GetObject(aid, OpenMode.ForRead, false) as AttributeReference;
+                        if (at == null) continue;
+                        var tag = at.Tag ?? "";
+                        var val = at.TextString ?? "";
+                        if (tag.Length == 0) continue;
+
+                        HashSet<string> set;
+                        if (!s.AttributeValues.TryGetValue(tag, out set))
+                        {
+                            set = new HashSet<string>(StringComparer.Ordinal);
+                            s.AttributeValues[tag] = set;
+                        }
+                        if (val.Length > 0 && set.Count < 20) set.Add(val);
+                    }
+                }
+                catch { }
+            }
+
+            var arr = new JArray();
+            foreach (var kv in map.OrderByDescending(x => x.Value.References))
+            {
+                var o = new JObject
+                {
+                    ["name"] = kv.Key,
+                    ["references"] = kv.Value.References
+                };
+                if (kv.Value.Dynamic) o["dynamic"] = true;
+
+                if (withAttrs)
+                {
+                    var tags = new JArray();
+                    var vals = new JObject();
+                    foreach (var t in kv.Value.AttributeValues.OrderBy(x => x.Key, StringComparer.Ordinal))
+                    {
+                        tags.Add(t.Key);
+                        vals[t.Key] = new JArray(t.Value.ToArray());
+                    }
+                    o["attribute_tags"] = tags;
+                    o["attribute_values"] = vals;
+                }
+
+                arr.Add(o);
+            }
+
+            return new JObject
+            {
+                ["blocks"] = arr,
+                ["total_definitions_used"] = arr.Count,
+                ["total_references"] = totalRefs,
+                ["note"] = "只看模型空间。块名取的是真实定义名（动态块不会返回 *U 匿名名）。"
+                    + (withAttrs ? "" : "没传 include_attributes，所以不含属性；要看属性值加这个参数。")
+            };
+        }
+
+        /// <summary>
+        /// 真实块名。动态块直接读 br.Name 会拿到 *U12 这类匿名名，盘点就废了，
+        /// 所以优先走 DynamicBlockTableRecord（对非动态块也返回自身定义，Name 同样正确）。
+        /// </summary>
+        private static string RealBlockName(BlockReference br, Transaction tr)
+        {
+            try
+            {
+                var id = br.DynamicBlockTableRecord;
+                if (!id.IsNull)
+                {
+                    var btr = tr.GetObject(id, OpenMode.ForRead, false) as BlockTableRecord;
+                    if (btr != null && !string.IsNullOrWhiteSpace(btr.Name)) return btr.Name;
+                }
+            }
+            catch { }
+            try { return br.Name; } catch { return null; }
+        }
+
+        private sealed class BlockStat
+        {
+            public int References;
+            public bool Dynamic;
+            public readonly Dictionary<string, HashSet<string>> AttributeValues =
+                new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        }
     }
 }

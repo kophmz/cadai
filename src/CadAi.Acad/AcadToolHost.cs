@@ -160,6 +160,7 @@ namespace CadAi.Acad
                             case "get_layouts": result = GetLayoutsTool(tr, doc, a); break;
                             case "list_system_variables": result = ListSystemVariables(tr, doc, a); break;
                             case "get_layer_inventory": result = GetLayerInventory(tr, doc, a); break;
+                            case "get_block_inventory": result = GetBlockInventory(tr, doc, a); break;
                             case "get_selected_entities": result = GetSelected(tr, doc); break;
                             case "find_entities": result = FindEntities(tr, doc, a); break;
                             case "query_entity": result = QueryEntity(tr, doc, a); break;

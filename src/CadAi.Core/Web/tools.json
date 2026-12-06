@@ -81,6 +81,26 @@
   {
     "type": "function",
     "function": {
+      "name": "get_block_inventory",
+      "description": "块清单：每个块定义被引用多少次、是不是动态块、有哪些属性标签和取值。块名取真实定义名（动态块不会返回 *U 匿名名）。只扫模型空间。默认不含属性，要看属性值加 include_attributes=true。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "include_attributes": {
+            "type": "boolean",
+            "description": "是否收集属性标签与取值（去重，每标签最多 20 个值）。默认 false。"
+          }
+        },
+        "required": []
+      },
+      "x-cadai": {
+        "title": "块清单"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "get_selected_entities",
       "description": "获取用户在 AutoCAD 中『当前已选中』的实体列表（handle/type/layer/color/extents）。当用户说『这些』『选中的』『我框的』时，必须第一时间调用本工具，绝不臆造 handle。",
       "parameters": {

@@ -58,6 +58,7 @@ namespace CadAi.Harness
                     case "get_entities_stats": return Stats(a);
                     case "list_system_variables": return SysVars(a);
                     case "get_layer_inventory": return LayerInventory();
+                    case "get_block_inventory": return BlockInventory(a);
                     case "measure": return Measure(a);
                     case "list_raster_images": return ListRaster();
                     case "show_raster_image": return ShowRaster(a);
@@ -164,6 +165,18 @@ namespace CadAi.Harness
                 ["total_entities"] = list.Count,
                 ["total_area"] = Math.Round(list.Sum(i => i.Area ?? 0), 4),
                 ["by_type"] = new JArray(byType)
+            }.ToString(Formatting.None);
+        }
+
+        private string BlockInventory(JObject a)
+        {
+            var arr = new JArray();
+            return new JObject
+            {
+                ["blocks"] = arr,
+                ["total_definitions_used"] = 0,
+                ["total_references"] = 0,
+                ["note"] = "mock"
             }.ToString(Formatting.None);
         }
 
