@@ -54,6 +54,8 @@ Gemini / Anthropic 的真实拉取未实测（沙箱里访问不了 googleapis�
 | `DOC_TOOL_FAILED` | 文档工具异常 | — | — |
 | `DOC_TOOLS_DISABLED` | 文档工具被配置关闭 | — | — |
 | `FILE_NOT_FOUND` | 图纸文件不存在 | — | — |
+| `BOUNDARY_NOT_FOUND` | 内点周围没有闭合区域，或边界校验发现开口 | `not_applied` | `true` |
+| `BASELINE_OTHER_FILE` | 已废弃：跨图 diff 现在走签名级对比，不再拒绝 | — | — |
 
 **怎么用**：`outcome=not_applied` 且 `retryable=true` 可以直接重发；`unknown` 必须先用 `check_drawing` / `get_drawing_info` 确认现状，不要盲目重试。
 

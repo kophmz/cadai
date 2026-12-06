@@ -3,7 +3,7 @@
 在 AutoCAD 里用自然语言读写图纸：查实体、做统计、批量绘制、移动/旋转/缩放、改图层颜色、删除、撤销。
 
 - 面板直接停靠在 CAD 里，不用切窗口
-- 39 个工具，读、算、改、画、审都有
+- 40 个工具，读、算、改、画、审都有
 - 写操作默认先预览，批量改动全成或全不写
 - 支持 DeepSeek / 通义千问 / 智谱 / 混元 / MiniMax / Kimi，也可自定义
 
@@ -104,7 +104,7 @@ dotnet build src\CadAi.Acad\CadAi.Acad.csproj -c Release -t:Rebuild -f net8.0-wi
 
 ---
 
-## 功能清单（39 个工具）
+## 功能清单（40 个工具）
 
 以下按 `src/CadAi.Core/Web/tools.json` 的实际 schema 逐项核对。
 
@@ -117,6 +117,8 @@ dotnet build src\CadAi.Acad\CadAi.Acad.csproj -c Release -t:Rebuild -f net8.0-wi
 | `list_system_variables` | 只读查询系统变量（LTSCALE/DIMSCALE/PSLTSCALE/MSLTSCALE/CANNOSCALE/LWDISPLAY/PDMODE），不附建议值 |
 | `get_layer_inventory` | 图层清单：每层实体数、类型分布、线型/线宽显式覆盖计数 |
 | `get_block_inventory` | 块清单：每个块定义引用数、是否动态块、属性标签与取值（`include_attributes` 开启时） |
+| `find_gaps` | 找悬空端点与近失（容差内未接上）；网格分桶，需配合 `exclude_layers` 排除图框/引线 |
+| `trace_boundary` | 给区域内点围出闭合边界；边匹配校验闭合性，开口区域整体失败不写 |
 | `get_selected_entities` | 取用户当前在 CAD 里选中的实体（handle/type/layer/color/extents） |
 | `find_entities` | 按图层/类型/颜色/文字/块名/XData 搜实体，条件 AND，上限 200 |
 | `query_entity` | 按 handle 查单个实体全部属性与几何：端点/长度/圆心半径/顶点/面积/文字/块属性/填充图案 |

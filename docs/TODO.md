@@ -260,8 +260,8 @@ commit `eeb3e8e`（2026-11-25）。32 条断言全过，四项回归全过，`ro
 | **T27** ✅ | A2②：两条标注文字规则 | W09 | T26 | ✅ 15 项全过；`DIMENSION_DOUBLE_PREFIX` / `TEXT_CARET_CODE` 都是 warning；`test_check_requirements.py` 8/7 已改 9/8 并全过 |
 | **T28** ✅ | A1②：`outcome` 三态 | W10 | T23 + 验证序 2 | ✅ 10 项全过；验证序 2 真机：pick 卡住 → `unknown`、排队写工具 → `not_applied`；`retryable` 未做（方案里没列） |
 | **T29** ✅ | `get_layer_inventory` | W11 | T22 | ✅ 12 项全过；实体数与 `get_drawing_info`、类型分布与 `get_entities_stats` 逐个对账一致；工具数 37→38 |
-| **T30** | `get_block_inventory` | W12 | W02 | 属性值集合与逐个 `query_entity` 一致（验证序 3）；动态块归真名 |
-| **T31** | xref 状态补全 | W13 | W02 | 正常附着 resolved+exists；改名后 unresolved+not exists 且 finding 恰好 1 条；无 xref 图返回体不变 |
+| **T30** ✅ | `get_block_inventory` | W12 | W02 | ✅ 13 项全过；属性值与 query_entity 逐个一致；块名走 DynamicBlockTableRecord；动态块无样本未实测；路由 -7pt 经 W14 判定为噪声 |
+| **T31** ✅ | xref 状态补全 | W13 | W02 | ✅ 15 项全过；三条验收全过；overlay 字段因 2015 API 无 IsOverlayReference 未做 |
 | — | 第二批收尾 | W14 | T26~T31 | 全量脚本；路由对照；MCP 数量一致；真图冒烟 |
 
 ### 第三批
@@ -269,10 +269,10 @@ commit `eeb3e8e`（2026-11-25）。32 条断言全过，四项回归全过，`ro
 | 编号 | 项 | W | 前置 | 验收标准 |
 |---|---|---|---|---|
 | **T32** ✅ | A2③④：其余三条标注规则 | W15 | T26/T27/T25 | ✅ 三条全做（分三个提交）；`DIMENSION_STALE` info、`ANNOTATION_TOO_SMALL` warning、`PRINTED_TEXT_TOO_SMALL` warning；「多视口取最小」未实测 |
-| **T33** | B6 跨文件签名级对比 | W16 | T26 | 加 3 删 2 → added 3/removed 2；移动 1 个 → 1 加 1 减；同图 diff 逐字节不变 |
-| **T34** | `find_gaps` | W17 | W02 | 差 0.5 容差 1 → 近失 1；孤立线 → 悬空 2；闭合矩形 → 0；排除图层生效 |
-| **T35** | `trace_boundary` | W18 | 验证序 4 | 探针通过才做；不通过按 ADR 写「不做」 |
-| **T36** | B8 描述补全 + `DATALINK` | W19 | W02 | 600 行表 → `cells_truncated:true` 且描述可见；链接表读回源路径 |
+| **T33** ✅ | B6 跨文件签名级对比 | W16 | T26 | ✅ 13 项全过；加3删2→3/2；同图仍走 handle 分支报 modified |
+| **T34** ✅ | `find_gaps` | W17 | W02 | ✅ 14 项全过；网格分桶；近失/悬空/闭合/图层排除/truncated 全验 |
+| **T35** ✅ | `trace_boundary` | W18 | 验证序 4 | ✅ 10 项全过；验证序 4 通过（不弹框，只扫可见范围）；闭合性用边匹配校验 |
+| **T36** ✅ | B8 描述补全 + `DATALINK` | W19 | W02 | ✅ 6 项全过；600 行→cells_truncated；DATALINK 源路径属性试不出，只保留 name，链接 Excel 未实测 |
 | **T37** ⏸ | A5 Anthropic `cache_control` | W20 | 有 Anthropic 端点 | **挂起**：本机只有 DeepSeek，无 Anthropic 直连端点；见 `DECISIONS.md` D-11。改法已定，有端点后改一处即可 |
 | — | 总收尾 | W21 | 以上 | 决策/待办/文档/出包/记忆 |
 
