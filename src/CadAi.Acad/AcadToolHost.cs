@@ -56,15 +56,22 @@ namespace CadAi.Acad
             if (IsDocTool(tool))
             {
                 if (!DocToolsEnabled)
-                    return ErrorJson("图纸级工具已被 CADAI_DOC_TOOLS=0 关闭。");
+                    return ErrorJson("DOC_TOOLS_DISABLED", "图纸级工具已被 CADAI_DOC_TOOLS=0 关闭。",
+                        "去掉环境变量 CADAI_DOC_TOOLS=0 并重启 CAD；或改用不依赖图纸级操作的路径。");
 
                 try
                 {
                     return DocJobs.Run(tool, args, 180000);
                 }
+                catch (TimeoutException ex)
+                {
+                    return ErrorJson("DOC_TOOL_TIMEOUT", ex.Message,
+                        "图纸操作没在期限内完成，可能被模态对话框占住。关掉对话框后先用 get_drawing_info 确认现状，不要盲目重发写操作。");
+                }
                 catch (Exception ex)
                 {
-                    return ErrorJson(ex.Message);
+                    return ErrorJson("DOC_TOOL_FAILED", ex.Message,
+                        "图纸操作本身失败。先 get_drawing_info 确认当前图是否正常，再决定是否重试。");
                 }
             }
 
@@ -72,9 +79,15 @@ namespace CadAi.Acad
             {
                 return CadDispatcher.Run(() => Execute(tool, args), 180000);
             }
+            catch (TimeoutException ex)
+            {
+                return ErrorJson("DISPATCH_TIMEOUT", ex.Message,
+                    "先 check_drawing 或 get_drawing_info 确认现状，不要盲目重试。");
+            }
             catch (Exception ex)
             {
-                return ErrorJson(ex.Message);
+                return ErrorJson("TOOL_FAILED_ROLLED_BACK", ex.Message,
+                    "事务已回滚，图纸没有留下半截改动，可以修正参数后重发。");
             }
         }
 
@@ -160,7 +173,8 @@ namespace CadAi.Acad
                     {
                         // 半截修改绝不能留在数据库里
                         try { tr.Abort(); } catch { }
-                        return ErrorJson(tool + " 执行失败：" + ex.Message);
+                        return ErrorJson("TOOL_FAILED_ROLLED_BACK", tool + " 执行失败：" + ex.Message,
+                            "事务已回滚，图纸没有留下半截改动，可以修正参数后重发。");
                     }
                 }
             }

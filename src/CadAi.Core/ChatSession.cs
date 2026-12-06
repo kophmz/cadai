@@ -461,7 +461,7 @@ namespace CadAi.Core
                             result = new JObject
                             {
                                 ["error"] = verdict.Problem,
-                                ["code"] = "invalid_args",
+                                ["code"] = "INVALID_ARGS",
                                 ["suggestion"] = verdict.Suggestion,
                                 ["detail"] = verdict.Detail
                             }.ToString(Formatting.None);

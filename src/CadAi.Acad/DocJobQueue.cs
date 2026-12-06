@@ -136,7 +136,7 @@ namespace CadAi.Acad
                     catch (Exception ex)
                     {
                         AcadToolHost.DocTrace("cmd: 异常 " + ex.GetType().Name + ": " + ex.Message);
-                        result = "{\"error\":\"" + Escape(ex.Message) + "\"}";
+                        result = "{\"code\":\"DOC_TOOL_FAILED\",\"error\":\"" + Escape(ex.Message) + "\"}";
                     }
                     AcadToolHost.DocTrace("cmd: 完成 " + job.Tool + " "
                         + (int)(DateTime.Now - t0).TotalMilliseconds + "ms");
@@ -175,7 +175,7 @@ namespace CadAi.Acad
 
                 AcadToolHost.DocTrace("queue: 就地执行 " + job.Tool);
                 try { job.Tcs.TrySetResult(Execute(job)); }
-                catch (Exception ex) { job.Tcs.TrySetResult("{\"error\":\"" + Escape(ex.Message) + "\"}"); }
+                catch (Exception ex) { job.Tcs.TrySetResult("{\"code\":\"DOC_TOOL_FAILED\",\"error\":\"" + Escape(ex.Message) + "\"}"); }
             }
             _pumping = 0;
         }
@@ -184,7 +184,7 @@ namespace CadAi.Acad
         {
             Job job;
             while (Pending.TryDequeue(out job))
-                job.Tcs.TrySetResult("{\"error\":\"" + Escape(msg) + "\"}");
+                job.Tcs.TrySetResult("{\"code\":\"DOC_TOOL_FAILED\",\"error\":\"" + Escape(msg) + "\"}");
         }
 
         private static string Escape(string s)
