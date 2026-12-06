@@ -37,3 +37,24 @@ Gemini / Anthropic 的真实拉取未实测（沙箱里访问不了 googleapis�
 ## 自检
 
 `/api/test` 走同一个 `ModelsUrl`，所以「测试连接」按钮既能验 Key，也能顺带把可用模型列出来（Anthropic 打 `/v1/models`，Gemini 打 `/v1beta/models?key=`）。
+
+## 错误码与 outcome
+
+写工具失败时返回 `code` + `outcome` + `retryable` 三件套，模型据此决定「能不能直接重试」。
+
+| code | 含义 | outcome | retryable |
+|---|---|---|---|
+| `INVALID_ARGS` | 参数预检失败（工具没执行） | — | — |
+| `ARGS_REQUIRED` | 缺必填参数（工具没执行） | — | — |
+| `HANDLE_NOT_FOUND` | handle 不存在或已删除 | — | — |
+| `BATCH_FAILED` | 批量写失败，整批回滚 | `not_applied` | `true` |
+| `TOOL_FAILED_ROLLED_BACK` | 事务内异常，已 Abort | `not_applied` | `true` |
+| `DISPATCH_TIMEOUT` | CAD 主线程超时 | `unknown`（已开始执行）/ `not_applied`（没轮到） | `false` / `true` |
+| `DOC_TOOL_TIMEOUT` | 文档队列超时 | `unknown` | `false` |
+| `DOC_TOOL_FAILED` | 文档工具异常 | — | — |
+| `DOC_TOOLS_DISABLED` | 文档工具被配置关闭 | — | — |
+| `FILE_NOT_FOUND` | 图纸文件不存在 | — | — |
+
+**怎么用**：`outcome=not_applied` 且 `retryable=true` 可以直接重发；`unknown` 必须先用 `check_drawing` / `get_drawing_info` 确认现状，不要盲目重试。
+
+`outcome` 不给默认值：读工具成功不写这个字段（避免噪音），超时按「是否已开始执行」区分 `unknown` 与 `not_applied`（依据 `CadDispatcher.Item.Started`）。
