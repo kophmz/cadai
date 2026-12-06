@@ -246,6 +246,11 @@ namespace CadAi.Core
             if (req.Headers.TryGetValue("Content-Length", out cl)) int.TryParse(cl, out contentLength);
             if (contentLength < 0) contentLength = 0;
 
+            // 头有 8MB 上限，body 以前没有：Content-Length 给 2GB 就直接 OOM。
+            // 32MB 够覆盖图纸内嵌数据与超长文本，再大的一律拒。
+            const int MaxBody = 32 * 1024 * 1024;
+            if (contentLength > MaxBody) return null;
+
             var body = new byte[contentLength];
             int already = all.Length - (headerEnd + 4);
             int copied = Math.Min(already, contentLength);

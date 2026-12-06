@@ -51,11 +51,19 @@ namespace CadAi.Core
         {
             var path = (req.Path ?? "/").ToLowerInvariant();
 
+            // 全局令牌：除首页和 /api/health 外，所有 /api/* 与 /mcp 都要令牌。
+            // 不能只拿「监听在 127.0.0.1」当认证——跨源网页读不到响应，
+            // 但请求本身照样能发到、写操作照样会执行。
+            if (NeedsToken(path) && !TokenOk(req)) return Unauthorized();
+
             if (req.Method == "GET" && (path == "/" || path == "/index.html" || path == "/chat.html"))
                 return new HttpResponse
                 {
                     ContentType = "text/html; charset=utf-8",
-                    BodyBytes = Encoding.UTF8.GetBytes(ReadResource("CadAi.Core.Web.chat.html"))
+                    // 令牌注入到页面里：面板的所有 fetch 都靠它，不注入就全 401
+                    BodyBytes = Encoding.UTF8.GetBytes(
+                        ReadResource("CadAi.Core.Web.chat.html")
+                            .Replace("__CADAI_TOKEN__", _token ?? ""))
                 };
 
             if (path == "/api/config" && req.Method == "GET") return GetConfig();
@@ -178,6 +186,17 @@ namespace CadAi.Core
                     "需要令牌：读 " + DataRoot.RuntimePath + " 里的 token，"
                   + "放到 X-CadAI-Token 请求头（或 ?token= 参数）再请求。") + "}")
             };
+        }
+
+        /// <summary>
+        /// 哪些路径要令牌。首页（含内嵌的面板资源）和 /api/health 不要：
+        /// health 是给外部探测实例用的，不带任何数据。
+        /// </summary>
+        private static bool NeedsToken(string path)
+        {
+            if (path == "/" || path == "/index.html" || path == "/chat.html") return false;
+            if (path == "/api/health") return false;
+            return path.StartsWith("/api/") || path == "/mcp";
         }
 
         /// <summary>令牌校验。支持请求头与 ?token= 两种写法（后者方便 curl 手测）。</summary>
