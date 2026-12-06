@@ -280,22 +280,10 @@ namespace CadAi.Acad
                 return ErrObj("DIR_DENIED", "用户拒绝写入该目录：" + Path.GetDirectoryName(path),
                     "换到已授权的目录（图纸目录或用户确认过的目录），或让用户手动确认。");
 
-            // 覆盖/追加已有文件时再确认一次：这是不可逆操作
-            if (exists)
-            {
-                var answer = MessageBox.Show(
-                    "AI 要" + (mode == "append" ? "追加" : "覆盖") + "这个文件：\n\n" + path
-                    + "\n\n现有大小 " + Math.Round(new FileInfo(path).Length / 1024.0, 1) + " KB，"
-                    + "本次写入 " + Math.Round(bytes / 1024.0, 1) + " KB。\n\n"
-                    + (mode == "append" ? "" : "覆盖后原内容无法恢复。\n\n")
-                    + "确定执行吗？",
-                    "CadAI 写入文件",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Warning,
-                    MessageBoxDefaultButton.Button2);
-
-                if (answer != DialogResult.Yes) return ErrObj("用户取消了写入");
-            }
+            // 覆盖/追加已有文件：不再弹 MessageBox。
+            // 理由是 DECISIONS §3 已否决审批弹窗——MCP 无人值守时会卡到 180s 超时。
+            // 闸门已经在 confirm 上（默认 dry run，用户确认后才 confirm=true），
+            // 这里只在返回体里把「原有内容被替换」说清楚，让模型能如实汇报。
 
             try
             {

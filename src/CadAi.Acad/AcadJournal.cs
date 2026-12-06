@@ -163,7 +163,7 @@ namespace CadAi.Acad
             // 这两个工具改的不是实体，走状态快照（成本是一次遍历，几十条记录）
             if (tool == "set_layer_state")
             {
-                CaptureLayers(doc, entry);
+                CaptureLayers(doc, entry, args);
                 return entry;
             }
             if (tool == "set_style_font")
@@ -219,8 +219,22 @@ namespace CadAi.Acad
         /// 全量快照图层状态（几十条记录，成本可忽略）。
         /// 撤销时只恢复「与快照不同」的那些 —— 用户没碰过的图层不会被误改回去。
         /// </summary>
-        private static void CaptureLayers(Document doc, Entry entry)
+        private static void CaptureLayers(Document doc, Entry entry, JObject args)
         {
+            // 只记这次真正会动的图层：全量快照比差异会把用户事后手改的其它图层一并改回，
+            // 违背 D-1「不撤手动操作」。args 没指定图层（全图操作）时才退回全量。
+            HashSet<string> only = null;
+            var larr = args == null ? null : args["layers"] as JArray;
+            if (larr != null && larr.Count > 0)
+            {
+                only = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var x in larr)
+                {
+                    var t = (x ?? "").ToString().Trim();
+                    if (t.Length > 0) only.Add(t);
+                }
+            }
+
             try
             {
                 var db = doc.Database;
@@ -231,6 +245,7 @@ namespace CadAi.Acad
                     {
                         var ltr = tr.GetObject(id, OpenMode.ForRead, false) as LayerTableRecord;
                         if (ltr == null) continue;
+                        if (only != null && !only.Contains(ltr.Name)) continue;
                         entry.LayersBefore.Add(new LayerSnap
                         {
                             Name = ltr.Name,
