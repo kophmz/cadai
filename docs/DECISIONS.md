@@ -88,6 +88,33 @@
 
 **以后不恢复**：不适用。这是「缺测试条件」不是「否决」——拿到端点后按 W20 原文做，改一处即可。
 
+### D-12 全量审查 14 条的处置结论
+
+**背景**：`cffdf35` 之后做了一次全量代码审查，列了 14 条 + 工程卫生。逐条处置如下。
+
+**已修并真机验证（9 条）**：
+
+| # | 问题 | 验证方式 |
+|---|---|---|
+| 1 | `outcome` 对只读/预览也写 `applied` | 复用 `HasEffect`；`trace_boundary{write:false}` → `outcome:None` |
+| 2 | 闭合性校验只认直线段（纯圆被误判不闭合） | 加曲线收集 + 判端点；纯圆 → `found:1` |
+| 3 | `find_gaps` 短线自己跟自己报近失 | 跳过同 handle；0.5 长线 → `dangling:2, near_misses:0` |
+| 4 | 本地 HTTP 鉴权不一致 | 全局令牌；`/api/config`、`/api/history`、`/api/memory` 无令牌 401 |
+| 5 | body 无上限 | 32MB 上限 |
+| 6 | 兜底 catch 过度归因 | 改 `TOOL_FAILED`（不带 outcome） |
+| 8 | `EnsureAllowed` 只放行第一个图纸目录 | 第二张不同目录的图写文件不弹框 |
+| 9 | `undo` 撤 `set_layer_state` 连带撤手动操作 | LA 解冻、手动改的 LB 保持冻结 |
+| 11 | `DOC_TOOL_TIMEOUT` 无 outcome | 临时改 1ms 触发，`code/outcome:unknown` 正确，已还原 180000 |
+| 12 | `blocks_truncated` 名不副实 | 造 120 块 → 返回 100 + `truncated:true` |
+| 13 | override 没排除 `ByBlock` | 造 ByBlock（不计数）+ Continuous/25（计数 1） |
+| 14 | `write_file` 弹 MessageBox | 覆盖成功、无弹框 |
+
+**不修（1 条）**：`#7 draw_entities` 预检失败仍建图层。`EnsureLayer` 早于实体校验，挪位置有风险；失败时多一个空图层不影响图纸正确性。
+
+**顺带发现并修的两个新 bug**：
+- `set_layer_state` 的冻结/锁定不计数 → `HasEffect` 误判「没动过」→ 不进撤销账
+- `package.cmd` 在 CAD 运行时 xcopy 失败但继续执行并打印 OK → release 缺依赖
+
 ---
 
 ## 2 · 待你回答
