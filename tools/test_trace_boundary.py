@@ -73,11 +73,14 @@ def main() -> int:
     d = cad.call("trace_boundary", {"point": [50, 30], "write": True, "layer": "BDOUT"})["data"]
     check("written == true", d.get("written") is True, d)
     check("返回 1 个 handle", len(d.get("handles") or []) == 1, d.get("handles"))
+    written = (d.get("handles") or [None])[0]
     info = cad.call("get_drawing_info", {})["data"]
     check("实体数变成 5", info.get("modelspace_total") == 5, info.get("modelspace_total"))
 
     print("\n3) 不闭合 → 报错且不写")
-    cad.call("delete_entity", {"handles": [hs[0]], "confirm": True})
+    # 必须把第 2 步写入的闭合 polyline 一起删掉：它里面也含底边，
+    # 只删原来的 Line 的话，边匹配仍能从那条 polyline 里找到底边。
+    cad.call("delete_entity", {"handles": [hs[0], written], "confirm": True})
     before = cad.call("get_drawing_info", {})["data"].get("modelspace_total")
     d = cad.call("trace_boundary", {"point": [50, 30], "write": True})["data"]
     check("code == BOUNDARY_NOT_FOUND", d.get("code") == "BOUNDARY_NOT_FOUND", d)

@@ -136,7 +136,7 @@
     "type": "function",
     "function": {
       "name": "trace_boundary",
-      "description": "边界追踪：给区域内部一点，围出闭合边界。默认只报告（write=false）；传 write=true 才写入模型空间。区域必须闭合，不闭合返回 BOUNDARY_NOT_FOUND。注意：内部会临时缩放到全图再还原视图。**局限：开口区域会被 AutoCAD 自动补一条虚拟边形成闭合多段线，返回的 Closed 仍是 true，所以本工具无法判断原始区域是否真的闭合。要严格校验闭合性，先用 find_gaps 查缺口。**",
+      "description": "边界追踪：给区域内部一点，围出闭合边界。默认只报告（write=false）；传 write=true 才写入模型空间。区域必须闭合，不闭合返回 BOUNDARY_NOT_FOUND。注意：内部会临时缩放到全图再还原视图。闭合性用**边匹配**校验：返回边界的每条边必须在图上找得到对应曲线（正反方向、容差内），找不到的就是 AutoCAD 自动补的虚拟边 → 判为不闭合，整体失败、一条都不写。容差用 tolerance 参数（默认 0.01）。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -152,6 +152,10 @@
           "layer": {
             "type": "string",
             "description": "写入时放到哪个图层（不存在会自动建）。"
+          },
+          "tolerance": {
+            "type": "number",
+            "description": "闭合性校验的端点匹配容差（图形单位），默认 0.01。"
           }
         },
         "required": ["point"]

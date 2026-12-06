@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
@@ -76,20 +77,23 @@ namespace CadAi.Acad
                 return err;
             }
 
-            // TraceBoundary 对「缺一条边」的开口区域也会返回一条开放曲线，
-            // 但调用方要的是闭合区域。不闭合就整体失败，一条都不写。
-            foreach (DBObject o in found)
+            // 闭合性校验（边匹配）：
+            // TraceBoundary 对开口区域会自动补一条虚拟边，返回的 Closed 仍是 true，
+            // 光看返回值判断不了。所以把返回边界的每条边拿去和图上已有曲线段比对，
+            // 找不到对应曲线的就是补出来的边 → 原始区域不闭合。
+            double mtol = a.Value<double?>("tolerance") ?? 0.01;
+            if (mtol <= 0) mtol = 0.01;
+
+            var segs = CollectSegments(tr, doc);
+            var unmatched = CountUnmatchedEdges(found, segs, mtol);
+            if (unmatched > 0)
             {
-                var c = o as Curve;
-                if (c != null && !c.Closed)
-                {
-                    foreach (DBObject d0 in found) { try { d0.Dispose(); } catch { } }
-                    var bad = ErrObj("BOUNDARY_NOT_FOUND",
-                        "区域不闭合：追踪结果里有开放曲线，不当作闭合边界",
-                        "用 find_gaps 查缺口把区域补闭合，再试。本次没有写入任何实体。");
-                    ApplyOutcome(bad, "not_applied");
-                    return bad;
-                }
+                foreach (DBObject d0 in found) { try { d0.Dispose(); } catch { } }
+                var bad = ErrObj("BOUNDARY_NOT_FOUND",
+                    "区域不闭合：边界里有 " + unmatched + " 条边在图里找不到对应曲线（AutoCAD 自动补的）",
+                    "用 find_gaps 查缺口把区域补闭合，再试。本次没有写入任何实体。");
+                ApplyOutcome(bad, "not_applied");
+                return bad;
             }
 
             var types = new JArray();
@@ -157,5 +161,94 @@ namespace CadAi.Acad
                 ["note"] = "已把边界写入模型空间。"
             };
         }
+
+        private sealed class Seg
+        {
+            public double AX, AY, BX, BY;
+        }
+
+        /// <summary>图上所有直线段（Line + LWPolyline 的每一段）。</summary>
+        private List<Seg> CollectSegments(Transaction tr, Document doc)
+        {
+            var list = new List<Seg>();
+            foreach (var e in AllEntities(tr, doc))
+            {
+                var line = e as Line;
+                if (line != null)
+                {
+                    list.Add(new Seg
+                    {
+                        AX = line.StartPoint.X, AY = line.StartPoint.Y,
+                        BX = line.EndPoint.X, BY = line.EndPoint.Y
+                    });
+                    continue;
+                }
+
+                var pl = e as Polyline;
+                if (pl != null)
+                {
+                    try
+                    {
+                        int n = pl.NumberOfVertices;
+                        for (int i = 0; i < n; i++)
+                        {
+                            var p1 = pl.GetPoint2dAt(i);
+                            var p2 = pl.GetPoint2dAt((i + 1) % n);
+                            list.Add(new Seg { AX = p1.X, AY = p1.Y, BX = p2.X, BY = p2.Y });
+                        }
+                    }
+                    catch { }
+                }
+            }
+            return list;
+        }
+
+        /// <summary>返回边界里有多少条边在图上找不到对应曲线段（正反两个方向都试）。</summary>
+        private static int CountUnmatchedEdges(DBObjectCollection found, List<Seg> segs, double tol)
+        {
+            int bad = 0;
+
+            foreach (DBObject o in found)
+            {
+                var pl = o as Polyline;
+                if (pl == null) continue;
+
+                int n;
+                try { n = pl.NumberOfVertices; } catch { continue; }
+                if (n < 2) continue;
+
+                for (int i = 0; i < n; i++)
+                {
+                    Point2d a, b;
+                    try
+                    {
+                        a = pl.GetPoint2dAt(i);
+                        b = pl.GetPoint2dAt((i + 1) % n);
+                    }
+                    catch { continue; }
+
+                    bool ok = false;
+                    foreach (var s in segs)
+                    {
+                        if ((Dist(a.X, a.Y, s.AX, s.AY) <= tol && Dist(b.X, b.Y, s.BX, s.BY) <= tol)
+                         || (Dist(a.X, a.Y, s.BX, s.BY) <= tol && Dist(b.X, b.Y, s.AX, s.AY) <= tol))
+                        {
+                            ok = true;
+                            break;
+                        }
+                    }
+                    if (!ok) bad++;
+                }
+            }
+            return bad;
+        }
+
+        private static double Dist(double x1, double y1, double x2, double y2)
+        {
+            var dx = x1 - x2;
+            var dy = y1 - y2;
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
+
     }
 }
