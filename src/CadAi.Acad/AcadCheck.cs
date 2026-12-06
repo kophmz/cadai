@@ -74,6 +74,7 @@ namespace CadAi.Acad
             var zeroLen = new List<string>();
             var orphanRef = new List<string>();
             var proxies = new List<string>();
+            var xrefStatus = new List<JObject>();
             var dimDoublePrefix = new List<string>();
             var dimCaret = new List<string>();
 
@@ -242,6 +243,10 @@ namespace CadAi.Acad
                     {
                         if (!btr.IsFromExternalReference) continue;
                         if (!btr.IsResolved) xrefUnresolved.Add(btr.Name);
+
+                        // 状态明细：路径、是否解析、是否卸载、覆盖型、文件在不在、嵌套几层。
+                        // 只作为 XREF_UNRESOLVED 的明细，不新增 finding 码。
+                        xrefStatus.Add(XrefStatusItem(btr, db));
                     }
                     catch { }
                 }
@@ -498,6 +503,9 @@ namespace CadAi.Acad
                       + " **verdict 不是 pass 的项一律不算通过**——unknown 表示没测到，不等于合格，也不等于不合格。";
             }
 
+            // xref 状态明细：没有 xref 时完全不加这个字段（验收 3：返回体逐字节不变）
+            if (xrefStatus.Count > 0) result["xref_status"] = new JArray(xrefStatus);
+
             // 追加段：有未检查的布局就补一句，不覆盖上面的基础文案。
             // 没有非空布局时不追加，note 与改造前逐字节一致（验收 3）。
             if (uncheckedSpaces.Count > 0)
@@ -510,6 +518,77 @@ namespace CadAi.Acad
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// 单个外部参照的状态：路径、是否解析、是否卸载、覆盖型、文件在不在、嵌套几层。
+        /// 只作为 XREF_UNRESOLVED 的明细，不新增 finding 码。
+        /// </summary>
+        private static JObject XrefStatusItem(BlockTableRecord btr, Database db)
+        {
+            var o = new JObject();
+            string name = "", path = "";
+            bool resolved = false, unloaded = false, overlay = false;
+
+            try { name = btr.Name ?? ""; } catch { }
+            try { path = btr.PathName ?? ""; } catch { }
+            try { resolved = btr.IsResolved; } catch { }
+            try { unloaded = btr.XrefStatus == XrefStatus.Unloaded; } catch { }
+
+            o["name"] = name;
+            o["path"] = path;
+            o["is_resolved"] = resolved;
+            o["is_unloaded"] = unloaded;
+
+            // 文件存在性：相对路径先按 CAD 的搜索逻辑解析，再判文件
+            bool exists = false;
+            try
+            {
+                if (path.Length > 0)
+                {
+                    var full = path;
+                    if (!System.IO.Path.IsPathRooted(full))
+                    {
+                        var found = HostApplicationServices.Current.FindFile(path, db, FindFileHint.Default);
+                        if (!string.IsNullOrEmpty(found)) full = found;
+                    }
+                    exists = System.IO.File.Exists(full);
+                }
+            }
+            catch { }
+            o["file_exists"] = exists;
+            o["nested_depth"] = NestedXrefDepth(btr, 3);
+            return o;
+        }
+
+        /// <summary>嵌套深度，最多往下挖 3 层。取不到当 0。</summary>
+        private static int NestedXrefDepth(BlockTableRecord btr, int budget)
+        {
+            if (budget <= 0) return 0;
+            try
+            {
+                using (var xdb = btr.GetXrefDatabase(true))
+                {
+                    if (xdb == null) return 0;
+                    int best = 0;
+                    // 外部参照库是独立 Database，必须在它自己的事务里打开块表
+                    using (var tr2 = xdb.TransactionManager.StartOpenCloseTransaction())
+                    {
+                        using (var bt = (BlockTable)tr2.GetObject(xdb.BlockTableId, OpenMode.ForRead))
+                        {
+                            foreach (ObjectId id in bt)
+                            {
+                                var b = tr2.GetObject(id, OpenMode.ForRead) as BlockTableRecord;
+                                if (b == null || !b.IsFromExternalReference) continue;
+                                best = Math.Max(best, 1 + NestedXrefDepth(b, budget - 1));
+                            }
+                        }
+                        tr2.Commit();
+                    }
+                    return best;
+                }
+            }
+            catch { return 0; }
         }
 
         /// <summary>
