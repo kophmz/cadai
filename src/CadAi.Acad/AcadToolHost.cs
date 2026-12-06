@@ -440,6 +440,24 @@ namespace CadAi.Acad
                 o["columns"] = nc;
                 o["cells"] = rowsArr;
                 if (nr > maxR || nc > maxC) o["cells_truncated"] = true;
+
+                // 数据链接（Excel 等）：只有真正链接过的表格才有这个字段
+                try
+                {
+                    // Cell.DataLink 返回的是 ObjectId，要再打开一次拿 DataLink 对象
+                    var dlId = tbl.Cells[0, 0].DataLink;
+                    if (!dlId.IsNull)
+                    {
+                        var dl = tr.GetObject(dlId, OpenMode.ForRead, false) as DataLink;
+                        if (dl != null)
+                        {
+                            // 源路径的属性名在这个 API 版本上试不出（Source/SourceFileName 都不存在），
+                            // 只给确定的 name；要源文件路径得另外找 DataLink 的接口。
+                            o["datalink"] = new JObject { ["name"] = dl.Name ?? "" };
+                        }
+                    }
+                }
+                catch { }
             }
 
             var br = ent as BlockReference;

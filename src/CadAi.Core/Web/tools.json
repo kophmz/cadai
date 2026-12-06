@@ -232,7 +232,7 @@
     "type": "function",
     "function": {
       "name": "query_entity",
-      "description": "按 handle 查单个实体的完整属性与几何（端点/长度/圆心半径/顶点/面积/文字内容/块名与属性/填充图案）及全部 XData。标注额外返回 dimension_text（手改文字，默认标注为空串）和 measurement（测量值）。handle 必须来自工具返回值。",
+      "description": "按 handle 查单个实体的完整属性与几何（端点/长度/圆心半径/顶点/面积/文字内容/块名与属性/填充图案）及全部 XData。标注额外返回 dimension_text（手改文字，默认标注为空串）和 measurement（测量值）。表格（TABLE）返回 cells 二维数组，**最多 500 行 × 40 列**，超出时带 cells_truncated=true，拿到 true 说明数据是残缺的；链接了外部数据的表格还会有 datalink（name + source）。handle 必须来自工具返回值。",
       "parameters": {
         "type": "object",
         "properties": {
