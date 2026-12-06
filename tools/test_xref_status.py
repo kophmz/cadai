@@ -37,14 +37,24 @@ def check(name: str, cond: bool, payload=None):
             print("        " + json.dumps(payload, ensure_ascii=False)[:700])
 
 
-def com():
+def com(retries=5):
+    """CAD 的 COM 对象有时拿得到但调用不通（Documents 抛 <unknown>），必须重试。"""
+    import time
     import win32com.client
-    acad = win32com.client.GetActiveObject("AutoCAD.Application")
-    try:
-        doc = acad.ActiveDocument
-    except Exception:
-        doc = acad.Documents.Item(0)
-    return acad, doc
+    last = None
+    for _ in range(retries):
+        try:
+            acad = win32com.client.GetActiveObject("AutoCAD.Application")
+            try:
+                doc = acad.ActiveDocument
+            except Exception:
+                doc = acad.Documents.Item(0)
+            _ = doc.Name   # 触发一次真实调用，确认对象可用
+            return acad, doc
+        except Exception as e:
+            last = e
+            time.sleep(2)
+    raise last
 
 
 def pt(x, y, z=0.0):
@@ -107,11 +117,26 @@ def main() -> int:
         doc.SaveAs(a_path)
         doc.Close(False)
         os.rename(b_path, b_renamed)
-        acad.Documents.Open(a_path)
+
+        # Documents.Open 同样会偶发 <unknown>，单独重试
+        last = None
+        for _ in range(5):
+            try:
+                acad.Documents.Open(a_path)
+                break
+            except Exception as ex:
+                last = ex
+                time.sleep(2)
+        else:
+            raise last
         time.sleep(2)   # 打开时 CAD 会自己尝试解析，文件不在就标未解析
     except Exception as e:
         print(f"   [重载失败] {e} → 验收 2 标未实测")
-        os.rename(b_renamed, b_path) if os.path.exists(b_renamed) else None
+        if os.path.exists(b_renamed):
+            try:
+                os.rename(b_renamed, b_path)
+            except Exception:
+                pass
         return 1
 
     d = cad.call("check_drawing", {"checks": ["xrefs"]})["data"]

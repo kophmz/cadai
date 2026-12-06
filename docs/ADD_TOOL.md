@@ -191,6 +191,49 @@ if (!dryRun && !confirm)
 
 配套地，`ChatSession` 的系统提示里有对应规则（第 4、4.1 条），新增类似工具时最好也补一条。
 
+**只读但可能误报的工具**（`find_gaps`）：误报治理参数不是可选项，要写进描述
+
+```csharp
+// 图框线、标注引线、T 接端点天生就是悬空的，不排除图层结果没法看
+var exclude = StrSet(a["exclude_layers"]);
+if (include != null && !include.Contains(layer)) continue;
+if (exclude != null && exclude.Contains(layer)) continue;
+```
+
+描述里必须写死这句，否则模型会拿全图结果当问题报给用户。同时给 `max_results` + `truncated`：**计数始终完整，只截明细**，别让模型以为总共就这么多。
+
+**内部会改视图的工具**（`trace_boundary`）：改完必须还原
+
+```csharp
+var saved = ed.GetCurrentView();
+try
+{
+    ZoomToBox(ed, dbEx.Value);          // TraceBoundary 只扫可见范围，必须先缩放
+    found = ed.TraceBoundary(p.Value, true);
+}
+finally
+{
+    try { ed.SetCurrentView(saved); } catch { }
+    try { saved.Dispose(); } catch { }
+}
+```
+
+不改视图就拿不到结果，改完不还原就是擅自改了用户的视角。两件事都要做。
+
+**有条件写入的工具**（`trace_boundary write=true`）：`IsWriteTool` 要返回 true，但只读分支不能白拍快照
+
+```csharp
+// AcadJournal.TryCapture 开头
+if (tool == "trace_boundary")
+{
+    var w = args == null ? null : args["write"];
+    if (w == null || w.Type == JTokenType.Null || !w.Value<bool>()) return null;
+}
+if (!IsWriteTool(tool)) return null;
+```
+
+漏了这一步，`write=true` 写了图但 `undo` 撤不掉——这是实测踩出来的坑。
+
 ---
 
 ## 四、怎么验证
