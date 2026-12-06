@@ -3,7 +3,7 @@
 在 AutoCAD 里用自然语言读写图纸：查实体、做统计、批量绘制、移动/旋转/缩放、改图层颜色、删除、撤销。
 
 - 面板直接停靠在 CAD 里，不用切窗口
-- 36 个工具，读、算、改、画、审都有
+- 37 个工具，读、算、改、画、审都有
 - 写操作默认先预览，批量改动全成或全不写
 - 支持 DeepSeek / 通义千问 / 智谱 / 混元 / MiniMax / Kimi，也可自定义
 
@@ -104,7 +104,7 @@ dotnet build src\CadAi.Acad\CadAi.Acad.csproj -c Release -t:Rebuild -f net8.0-wi
 
 ---
 
-## 功能清单（36 个工具）
+## 功能清单（37 个工具）
 
 以下按 `src/CadAi.Core/Web/tools.json` 的实际 schema 逐项核对。
 
@@ -114,10 +114,11 @@ dotnet build src\CadAi.Acad\CadAi.Acad.csproj -c Release -t:Rebuild -f net8.0-wi
 |---|---|
 | `get_drawing_info` | 图纸概览：文件名、单位、实体总数与分类、图层（颜色/开关/冻结/锁定）、块定义、当前选择集 |
 | `get_layouts` | 列出所有布局及视口真实参数：纸面尺寸、视口数、各视口 center/width/height/custom_scale |
+| `list_system_variables` | 只读查询系统变量（LTSCALE/DIMSCALE/PSLTSCALE/MSLTSCALE/CANNOSCALE/LWDISPLAY/PDMODE），不附建议值 |
 | `get_selected_entities` | 取用户当前在 CAD 里选中的实体（handle/type/layer/color/extents） |
 | `find_entities` | 按图层/类型/颜色/文字/块名/XData 搜实体，条件 AND，上限 200 |
 | `query_entity` | 按 handle 查单个实体全部属性与几何：端点/长度/圆心半径/顶点/面积/文字/块属性/填充图案 |
-| `get_entities_stats` | 一次性遍历聚合：按类型计数、面积总和/均值/最大/最小；只给 `xdata_app` 时按 XData 值分组 |
+| `get_entities_stats` | 一次性遍历聚合：按类型计数、面积总和/均值/最大/最小、长度总和/计数（曲线弧长）；只给 `xdata_app` 时按 XData 值分组 |
 | `measure` | 按 handles 汇总数量/总长度/总面积；或给两点返回距离、dx/dy、方位角 |
 | `list_raster_images` | 列出插入的光栅图：handle、文件名、源路径、像素尺寸、插入点、旋转缩放 |
 | `show_raster_image` | 读光栅图像素交视觉模型，看清图里文字/图形/颜色；单轮最多 3 张 |
