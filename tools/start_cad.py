@@ -7,15 +7,13 @@ start_cad.py —— 启动 AutoCAD，并自动点掉启动期阻塞的模态对�
 插件不加载、所有工具调用超时 —— 看起来像"插件坏了"，其实是框挂在那里。
 computer-use 只能进独立桌面，**看不到主桌面上的框**，所以直接发 Win32 消息。
 
-根治（2026-12-06 实测）：RECOVERYMODE 是**图纸级**变量，写注册表无效，
-必须写进模板才对新图生效。已处理两个模板：
-  ...\Template\acadiso.dwt  和  ...\Template\acad.dwt
-各自 SetVariable("RECOVERYMODE", 1) 后 SaveAs 回原路径（Save 会被拒）。
-原文件备份为 *.bak-20261206。
-值含义（官方）：
-  0 = 不记录修复信息，也不弹；1 = 记录但不自动弹；2 = 记录并自动弹（出厂默认）。
-实测：两个模板都改成 1 后，强杀带未保存改动的图，重启 0 个框直接就绪。
-**本脚本的点框逻辑仍然保留作兜底**：旧图（值为 2）、重装 CAD、换 profile 时还要靠它。
+关于「图形修复」框（2026-12-06 结论，两条根治路都不成立）：
+  · RECOVERYMODE 是**图纸级**变量（0=不记录不弹 / 1=记录但不自动弹 / 2=记录并自动弹，出厂 2）
+  · 写注册表 Variables\RECOVERYMODE=1 → 无效，新图仍是 2
+  · 改模板 acadiso.dwt / acad.dwt 后 SaveAs → 打开时读得到 1，但新建图仍是 2，
+    说明 CAD 启动建图不认模板里这个值（或 SaveAs 未真正持久化）。模板已回退原状（*.bak-20261206）
+  · 插件里 SetSystemVariable 会让每张图变 dirty，正常关闭会弹保存框，副作用更大，不做
+→ 最终方案：**点框走 0.4 秒快轮询**，框几乎瞬间消失；就绪检测另走慢轮询。
 
 两类框（实测 2026-12-06）：
   1. 「图形修复」/「意外终止」  → 点「关闭」或「确定」
@@ -186,21 +184,25 @@ def main() -> int:
     dismissed = 0
 
     while time.time() < deadline:
-        pids = acad_pids()
-        if pids:
-            for hwnd, title in dialogs_of(pids):
-                kind, label = handle_dialog(hwnd, title)
-                if kind:
-                    dismissed += 1
-                    print(f"[点掉] {kind}（标题「{title}」）→ 「{label}」")
-                    time.sleep(0.6)
+        # 点框走快轮询（0.4 秒），让框几乎瞬间消失；就绪检测走慢轮询，
+        # 因为 plugin_ready() 要起一个 python 子进程，约 0.5~1 秒。
+        for _ in range(4):
+            pids = acad_pids()
+            if pids:
+                for hwnd, title in dialogs_of(pids):
+                    kind, label = handle_dialog(hwnd, title)
+                    if kind:
+                        dismissed += 1
+                        print(f"[点掉] {kind}（标题「{title}」）→ 「{label}」")
+                        time.sleep(0.2)
+            if time.time() >= deadline:
+                break
+            time.sleep(0.4)
 
         ok, port = plugin_ready()
         if ok:
             print(f"[就绪] 插件已加载，port={port}（点掉 {dismissed} 个阻塞框）")
             return 0
-
-        time.sleep(2)
 
     print(f"[超时] {args.timeout}s 内插件没就绪（点掉 {dismissed} 个阻塞框）")
     print("       可能还有别的对话框。手动看一眼，或先 taskkill 再重试。")
