@@ -1185,6 +1185,10 @@
             },
             "description": "图层名必须匹配的约定前缀，如 [\"DL-\",\"DLG-\"]；省略则不检查前缀"
           },
+          "annotation_ratio": {
+            "type": "number",
+            "description": "短标注阈值：尺寸值小于「箭头尺寸 × DIMSCALE × 本值」就报 ANNOTATION_TOO_SMALL。默认 2.0。"
+          },
           "max_handles": {
             "type": "integer",
             "minimum": 1,

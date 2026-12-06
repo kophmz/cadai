@@ -86,18 +86,20 @@ def main() -> int:
            [[0, 80], [100, 80], [50, 100]],
            [[0, 120], [100, 120], [50, 140]],
            [[0, 160], [100, 160], [50, 180]]]
-    pts = pts + [[[0, 200], [100, 200], [50, 220]]]
+    pts = pts + [[[0, 200], [100, 200], [50, 220]],   # 5：带 <>，不脱钩
+                   [[0, 250], [1, 250], [0.5, 270]]]  # 6：1mm 短标注
     r = cad.call("draw_entities", {"layer": "DIMR",
                                    "entities": [{"kind": "dimension", "points": p} for p in pts]})
     hs = list(r["data"].get("handles") or [])
-    check("画了 6 个标注", len(hs) == 6, r["data"])
-    if len(hs) < 6:
+    check("画了 7 个标注", len(hs) == 7, r["data"])
+    if len(hs) < 7:
         return 1
 
     # 0=正常Ø150 1=重复ØØ 2=重复R R 3=含^ 4=正常R50 5=带<>（不脱钩）
     try:
         com_set_texts([(hs[0], "Ø150"), (hs[1], "ØØ150"), (hs[2], "R R50"),
                        (hs[3], "100^2"), (hs[4], "R50"), (hs[5], "<>±0.1")])
+        # hs[6] 保持默认文字（1mm 短标注），不用改
         print("   [COM] 文字已写入")
     except Exception as e:
         print(f"   [COM 失败] {e} → 标未实测")
@@ -143,9 +145,17 @@ def main() -> int:
     check("带 <> 的不算脱钩", hs[5] not in st_handles, {"want_not": hs[5], "got": st_handles})
     check("脱钩是 info 级", all(f.get("severity") == "info" for f in st), [f.get("severity") for f in st])
 
+    ts = by_code.get("ANNOTATION_TOO_SMALL") or []
+    ts_handles = []
+    for f in ts:
+        ts_handles += ((f.get("detail") or {}).get("handles") or [])
+    check("ANNOTATION_TOO_SMALL 报出", len(ts) >= 1, fs)
+    check("1mm 短标注命中", hs[6] in ts_handles, {"want": hs[6], "got": ts_handles})
+    check("100mm 正常标注不报", hs[0] not in ts_handles, ts_handles)
+
     print("\n2) 两条规则都是 warning（不让 ok 变 false）")
     sev = [f.get("severity") for f in fs if f.get("code") in
-           ("DIMENSION_DOUBLE_PREFIX", "TEXT_CARET_CODE")]
+           ("DIMENSION_DOUBLE_PREFIX", "TEXT_CARET_CODE", "ANNOTATION_TOO_SMALL")]
     check("severity 全为 warning", sev and all(s == "warning" for s in sev), sev)
     check("ok 仍为 true", d.get("ok") is True, d.get("ok"))
 

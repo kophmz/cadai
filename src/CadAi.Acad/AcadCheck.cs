@@ -29,6 +29,8 @@ namespace CadAi.Acad
             var onlyLayers = ToNameSet(a["layers"] as JArray);
             var prefixes = ToNameList(a["prefixes"] as JArray);
             var maxHandles = Math.Max(1, Math.Min(200, a.Value<int?>("max_handles") ?? 20));
+            // 短标注判据的比例阈值：Measurement < 箭头尺寸 × DIMSCALE × ratio 就算「箭头挤满尺寸线」
+            var annoRatio = Math.Max(0.1, Math.Min(20.0, a.Value<double?>("annotation_ratio") ?? 2.0));
 
             bool Want(string name) { return want.Count == 0 || want.Contains(name); }
 
@@ -76,6 +78,7 @@ namespace CadAi.Acad
             var proxies = new List<string>();
             var xrefStatus = new List<JObject>();
             var dimStale = new List<string>();
+            var dimTooSmall = new List<string>();
             var dimDoublePrefix = new List<string>();
             var dimCaret = new List<string>();
 
@@ -138,6 +141,17 @@ namespace CadAi.Acad
                     {
                         string dt = null;
                         try { dt = dim.DimensionText; } catch { }
+
+                        // 短标注与「文字有没有手改」无关，必须在 dt 判断之外
+                        try
+                        {
+                            var ds = (DimStyleTableRecord)tr.GetObject(dim.DimensionStyle, OpenMode.ForRead);
+                            var arrow = ds.Dimasz * ds.Dimscale;
+                            if (arrow > 0 && dim.Measurement > 0 && dim.Measurement < arrow * annoRatio)
+                                dimTooSmall.Add(handle);
+                        }
+                        catch { }
+
                         if (!string.IsNullOrWhiteSpace(dt))
                         {
                             // 去掉 <> 占位后再判前缀，否则「<>ØØ」会漏
@@ -277,6 +291,12 @@ namespace CadAi.Acad
                     "这是合法用法，列出来只为提醒：后续改了几何，这些标注不会自动跟着变。"
                     + "要恢复跟随测量值，把文字改回 <> 或清空。",
                     Handles("handles", dimStale));
+
+            if (dimTooSmall.Count > 0)
+                Add("ANNOTATION_TOO_SMALL", "warning",
+                    "短标注 " + dimTooSmall.Count + " 处（尺寸值小于箭头尺寸的 " + annoRatio + " 倍，箭头会挤满尺寸线）",
+                    "调小标注样式的箭头尺寸（DIMASZ），或放大标注比例。阈值可用 annotation_ratio 调整。",
+                    Handles("handles", dimTooSmall));
 
             // 标注两条都用 warning：不让以前能过的图因为新规则突然 ok=false。
             if (dimDoublePrefix.Count > 0)
