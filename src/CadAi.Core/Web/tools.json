@@ -1114,7 +1114,7 @@
     "type": "function",
     "function": {
       "name": "check_drawing",
-      "description": "图纸自检，只读不改图：空文字、退化几何、丢块、代理对象、图层异常、缺字体、单位未定义等。返回 ok、findings[]，以及 coverage（哪些规则和空间查了、哪些没查）。注意：只扫描模型空间，布局里的实体不检查；有实体的布局会列在 coverage.spaces.not_checked 里，note 也会提醒。",
+      "description": "图纸自检，只读不改图：空文字、退化几何、标注文字（前缀重复 ØØ/RR、^ 控制符）、丢块、代理对象、图层异常、缺字体、单位未定义等。返回 ok、findings[]，以及 coverage（哪些规则和空间查了、哪些没查）。注意：只扫描模型空间，布局里的实体不检查；有实体的布局会列在 coverage.spaces.not_checked 里，note 也会提醒。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1125,6 +1125,7 @@
               "enum": [
                 "empty_text",
                 "zero_length",
+                "dimensions",
                 "layers",
                 "blocks",
                 "xrefs",

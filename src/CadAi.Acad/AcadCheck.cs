@@ -74,6 +74,8 @@ namespace CadAi.Acad
             var zeroLen = new List<string>();
             var orphanRef = new List<string>();
             var proxies = new List<string>();
+            var dimDoublePrefix = new List<string>();
+            var dimCaret = new List<string>();
 
             foreach (ObjectId id in ms)
             {
@@ -121,6 +123,32 @@ namespace CadAi.Acad
                     if (pl != null)
                     {
                         try { if (pl.Length < 1e-9) zeroLen.Add(handle); } catch { }
+                    }
+                }
+
+                // ---- 标注文字 ----
+                // 只查手改过文字的标注：默认标注 DimensionText 是空串（验证序 1 实测），
+                // 空串表示跟随测量值，不存在「前缀重复」或「控制符」的问题。
+                if (Want("dimensions") && handle != null)
+                {
+                    var dim = ent as Dimension;
+                    if (dim != null)
+                    {
+                        string dt = null;
+                        try { dt = dim.DimensionText; } catch { }
+                        if (!string.IsNullOrWhiteSpace(dt))
+                        {
+                            // 去掉 <> 占位后再判前缀，否则「<>ØØ」会漏
+                            var body = dt.Replace("<>", "").Trim();
+
+                            // 重复的直径/半径前缀：ØØ150、%%c%%c150、RR50、R R50
+                            if (Regex.IsMatch(body, @"^(%%[cC]|Ø|⌀)\s*(%%[cC]|Ø|⌀)", RegexOptions.IgnoreCase)
+                                || Regex.IsMatch(body, @"^[Rr]\s*[Rr]"))
+                                dimDoublePrefix.Add(handle);
+
+                            // ^ 是 MTEXT 的堆叠控制符，出现在标注文字里多半是手误
+                            if (dt.IndexOf('^') >= 0) dimCaret.Add(handle);
+                        }
                     }
                 }
 
@@ -231,6 +259,20 @@ namespace CadAi.Acad
                     "零长度/退化几何 " + zeroLen.Count + " 个（线段长度 0、圆半径 0、弧起止角相同）",
                     "这类对象看不见却会被统计，建议 delete_entity 清掉；先 query_entity 核对。",
                     Handles("handles", zeroLen));
+
+            // 标注两条都用 warning：不让以前能过的图因为新规则突然 ok=false。
+            if (dimDoublePrefix.Count > 0)
+                Add("DIMENSION_DOUBLE_PREFIX", "warning",
+                    "标注文字前缀重复 " + dimDoublePrefix.Count + " 处（ØØ / %%c%%c / RR 这类写了两遍）",
+                    "用 query_entity 看 dimension_text，改成一遍即可；改文字会让标注与测量值脱钩，"
+                    + "replace_text 不代改，需要人工确认。",
+                    Handles("handles", dimDoublePrefix));
+
+            if (dimCaret.Count > 0)
+                Add("TEXT_CARET_CODE", "warning",
+                    "标注文字含 ^ 控制符 " + dimCaret.Count + " 处（^ 只在 MTEXT 里是堆叠码，标注里通常是手误）",
+                    "用 query_entity 看 dimension_text，把 ^ 去掉或改成正确的公差写法。",
+                    Handles("handles", dimCaret));
 
             if (orphanRef.Count > 0)
                 Add("BLOCK_REF_ORPHAN", "error",
@@ -346,7 +388,7 @@ namespace CadAi.Acad
 
             var checkedRules = new JArray();
             var checkedSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var r in new[] { "empty_text", "zero_length", "layers", "blocks", "xrefs", "proxy", "fonts", "units" })
+            foreach (var r in new[] { "empty_text", "zero_length", "dimensions", "layers", "blocks", "xrefs", "proxy", "fonts", "units" })
                 if (Want(r)) { checkedRules.Add(r); checkedSet.Add(r); }
 
             // ---------------- requirements ----------------
@@ -392,7 +434,7 @@ namespace CadAi.Acad
             // ---------------- coverage ----------------
             // 说清"查了什么、没查什么"。没查的两类原因分开：没请求，或请求了但没查成。
             var notChecked = new JArray();
-            foreach (var r in new[] { "empty_text", "zero_length", "layers", "blocks", "xrefs", "proxy", "fonts", "units" })
+            foreach (var r in new[] { "empty_text", "zero_length", "dimensions", "layers", "blocks", "xrefs", "proxy", "fonts", "units" })
             {
                 if (checkedSet.Contains(r) && !skippedRules.ContainsKey(r)) continue;
 
