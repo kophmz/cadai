@@ -248,7 +248,7 @@ commit `eeb3e8e`（2026-11-25）。32 条断言全过，四项回归全过，`ro
 |---|---|---|---|---|
 | **T22** ✅ | `get_entities_stats` 补长度汇总 | W03 | W02 | ✅ `d4c14c3`；15 项全过，`length_sum` 与 `measure` 一致、>200 层计数对得上、路由无退化 |
 | **T23** ✅ | 拆开 `UNKNOWN`（7 个出口） | W04 | W02 | ✅ `9343976`；`test_error_codes.py` 12 项全过；4 个码需特殊环境，标未实测 |
-| **T24** | `check_drawing` coverage 补空间维度 | W05 | W02 | 传 requirements 全通过时 note 仍有「布局未检查」；无布局时 note 与改前逐字节一致 |
+| **T24** ✅ | `check_drawing` coverage 补空间维度 | W05 | W02 | ✅ 15 项全过；**实现调整**：视口不计入 `entity_count`（默认布局天生带视口，算进去会让每张正常图都报「布局未检查」），`viewport_count` 单列 |
 | **T25** | `list_system_variables` | W06 | W02 | 7 个默认变量与 `GetVariable` 一致；白名单外 → `INVALID_ARGS`；工具数 36→37 |
 | — | 第一批收尾 | W07 | T22~T25 | 11 个脚本全过；路由对照 W02 基线；MCP `tools/list`=37 |
 

@@ -403,12 +403,20 @@ namespace CadAi.Acad
                 notChecked.Add(o);
             }
 
+            // 空间维度：本工具只扫模型空间。布局里的实体一条都没查，必须让模型看见。
+            var uncheckedSpaces = CollectUncheckedSpaces(tr, db);
+
             var coverage = new JObject
             {
                 ["fixed_checks"] = new JObject
                 {
                     ["checked"] = checkedRules,
                     ["not_checked"] = notChecked
+                },
+                ["spaces"] = new JObject
+                {
+                    ["checked"] = new JArray("modelspace"),
+                    ["not_checked"] = uncheckedSpaces
                 }
             };
             if (reqResults != null) coverage["requirements"] = reqSummary;
@@ -448,7 +456,79 @@ namespace CadAi.Acad
                       + " **verdict 不是 pass 的项一律不算通过**——unknown 表示没测到，不等于合格，也不等于不合格。";
             }
 
+            // 追加段：有未检查的布局就补一句，不覆盖上面的基础文案。
+            // 没有非空布局时不追加，note 与改造前逐字节一致（验收 3）。
+            if (uncheckedSpaces.Count > 0)
+            {
+                var parts = new List<string>();
+                foreach (var s in uncheckedSpaces)
+                    parts.Add((s["space"] ?? "?").ToString() + " 共 " + (s["entity_count"] ?? 0) + " 个实体");
+                result["note"] = (result["note"] ?? "").ToString()
+                    + " 注意：布局未检查（" + string.Join("、", parts) + "）。";
+            }
+
             return result;
+        }
+
+        /// <summary>
+        /// 非模型布局里有多少实体、什么类型、几个视口。
+        ///
+        /// 只给 coverage.spaces 用，不参与任何规则判定 —— 让模型知道"这次检查没覆盖布局"，
+        /// 而不是悄悄把布局当已检查。只列 entity_count > 0 的布局：空布局没什么可漏的。
+        /// </summary>
+        private static JArray CollectUncheckedSpaces(Transaction tr, Database db)
+        {
+            var arr = new JArray();
+            if (db.LayoutDictionaryId.IsNull) return arr;
+
+            var dict = (DBDictionary)tr.GetObject(db.LayoutDictionaryId, OpenMode.ForRead);
+            foreach (DBDictionaryEntry entry in dict)
+            {
+                var layout = tr.GetObject(entry.Value, OpenMode.ForRead, false) as Layout;
+                if (layout == null || layout.ModelType) continue;
+                if (layout.BlockTableRecordId.IsNull) continue;
+
+                var btr = (BlockTableRecord)tr.GetObject(layout.BlockTableRecordId, OpenMode.ForRead);
+                var byType = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                int total = 0, vpCount = 0;
+
+                foreach (ObjectId id in btr)
+                {
+                    if (id.IsErased) continue;
+                    Entity ent;
+                    try { ent = tr.GetObject(id, OpenMode.ForRead, false) as Entity; }
+                    catch { continue; }
+                    if (ent == null) continue;
+
+                    // 视口不算「布局里有内容」：默认布局天生带一个视口，
+                    // 把它算进 entity_count 会让每张正常图都提示「布局未检查」，纯噪音。
+                    var vp = ent as Viewport;
+                    if (vp != null)
+                    {
+                        try { if (vp.Number != 1) vpCount++; } catch { }
+                        continue;
+                    }
+
+                    total++;
+                    var t = Dxf.TypeName(ent);
+                    byType[t] = (byType.ContainsKey(t) ? byType[t] : 0) + 1;
+                }
+
+                if (total == 0) continue;
+
+                var o = new JObject
+                {
+                    ["space"] = layout.LayoutName ?? entry.Key,
+                    ["reason"] = "check_drawing 只扫描模型空间，不扫描布局",
+                    ["entity_count"] = total,
+                    ["viewport_count"] = vpCount
+                };
+                var types = new JObject();
+                foreach (var kv in byType.OrderByDescending(k => k.Value)) types[kv.Key] = kv.Value;
+                o["entity_types"] = types;
+                arr.Add(o);
+            }
+            return arr;
         }
 
         /// <summary>MTEXT 里可能全是格式码（{\fSimSun|b0;}），去掉后再判空。</summary>
