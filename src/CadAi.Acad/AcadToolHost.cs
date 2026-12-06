@@ -159,6 +159,7 @@ namespace CadAi.Acad
                             case "get_drawing_info": result = GetDrawingInfo(tr, doc); break;
                             case "get_layouts": result = GetLayoutsTool(tr, doc, a); break;
                             case "list_system_variables": result = ListSystemVariables(tr, doc, a); break;
+                            case "get_layer_inventory": result = GetLayerInventory(tr, doc, a); break;
                             case "get_selected_entities": result = GetSelected(tr, doc); break;
                             case "find_entities": result = FindEntities(tr, doc, a); break;
                             case "query_entity": result = QueryEntity(tr, doc, a); break;
@@ -740,7 +741,7 @@ namespace CadAi.Acad
             {
                 var o = JObject.Parse(json);
                 if (o["error"] != null) return json;
-                o["outcome"] = outcome;
+                ApplyOutcome(o, outcome);
                 return o.ToString(Formatting.None);
             }
             catch { return json; }
@@ -749,8 +750,20 @@ namespace CadAi.Acad
         private static string ErrorJson(string code, string msg, string suggestion = null, JObject detail = null, string outcome = null)
         {
             var o = ErrObj(code, msg, suggestion, detail);
-            if (!string.IsNullOrEmpty(outcome)) o["outcome"] = outcome;
+            ApplyOutcome(o, outcome);
             return o.ToString(Formatting.None);
+        }
+
+        /// <summary>
+        /// outcome 与 retryable 一起写，保证两者不会自相矛盾：
+        /// not_applied = 确定没写 → 可以重发；unknown / applied → 不要盲目重试。
+        /// </summary>
+        private static void ApplyOutcome(JObject o, string outcome)
+        {
+            if (o == null || string.IsNullOrEmpty(outcome)) return;
+            o["outcome"] = outcome;
+            if (outcome == "not_applied") o["retryable"] = true;
+            else o["retryable"] = false;
         }
 
         /// <summary>兼容旧调用：只有一句话，code 记 UNKNOWN。</summary>

@@ -66,6 +66,21 @@
   {
     "type": "function",
     "function": {
+      "name": "get_layer_inventory",
+      "description": "图层清单：每个图层的实体数、类型分布、以及线型/线宽「显式指定（没随层）」的实体数。用来回答「哪些层上有哪些东西」「有多少实体没随层」这类问题。与 get_entities_stats 分工：那个算数量/面积/长度，这个看图层构成。只看模型空间。",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "x-cadai": {
+        "title": "图层清单"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "get_selected_entities",
       "description": "获取用户在 AutoCAD 中『当前已选中』的实体列表（handle/type/layer/color/extents）。当用户说『这些』『选中的』『我框的』时，必须第一时间调用本工具，绝不臆造 handle。",
       "parameters": {
