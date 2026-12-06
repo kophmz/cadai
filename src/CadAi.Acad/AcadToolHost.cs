@@ -200,6 +200,12 @@ namespace CadAi.Acad
                         }
                         tr.Commit();
                         AcadJournal.Push(doc, journal, result);
+
+                        // 快照/记账失败时那一步撤不了，必须让人知道——以前只写 LastError，没人看得到
+                        if (!string.IsNullOrEmpty(AcadJournal.LastError))
+                        {
+                            result["undo_note"] = "这一步可能无法撤销：" + AcadJournal.LastError;
+                        }
                         return result.ToString(Formatting.None);
                     }
                     catch (Exception ex)
