@@ -199,8 +199,14 @@ namespace CadAi.Acad
             // 第一遍：只取文字槽、不写值。取不到的攒起来一次报全，
             // 不要「改到第 50 个才发现第 30 个有问题」——那是半改状态。
             var plan = new List<KeyValuePair<Entity, List<TextSlot>>>();
+            int dimSkipped = 0;
             foreach (var ent in candidates)
             {
+                // 标注不提供文字槽：改标注文字会让文字和测量值脱钩，而 replace_text 是
+                // 批量替换，误伤面积大。明确跳过并计数，不静默吞掉（否则就是
+                // 「筛选命中、写入改不动」那种最坑的状态）。
+                if (ent is Dimension) { dimSkipped++; continue; }
+
                 string hh = "";
                 try { hh = ent.Handle.ToString(); } catch { }
                 try
@@ -270,6 +276,12 @@ namespace CadAi.Acad
             result["changed_texts"] = changedTexts;   // 向后兼容
             result["failed"] = 0;
             if (samples.Count > 0) result["samples"] = samples;
+            if (dimSkipped > 0)
+            {
+                result["dimensions_skipped"] = dimSkipped;
+                result["dimensions_note"] = "跳过了 " + dimSkipped + " 个标注：改标注文字会让文字和测量值脱钩，工具不代改。"
+                    + "要改先用 query_entity 看清 dimension_text / measurement，再人工决定。";
+            }
             if (dryRun)
                 result["note"] = "这只是预览，图纸没有任何改动。确认数量和样例无误后，用 dry_run=false 且 confirm=true 再调用一次才会真正写入。";
             return result;

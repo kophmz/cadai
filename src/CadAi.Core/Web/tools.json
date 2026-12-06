@@ -130,7 +130,7 @@
     "type": "function",
     "function": {
       "name": "query_entity",
-      "description": "按 handle 查单个实体的完整属性与几何（端点/长度/圆心半径/顶点/面积/文字内容/块名与属性/填充图案）及全部 XData。handle 必须来自工具返回值。",
+      "description": "按 handle 查单个实体的完整属性与几何（端点/长度/圆心半径/顶点/面积/文字内容/块名与属性/填充图案）及全部 XData。标注额外返回 dimension_text（手改文字，默认标注为空串）和 measurement（测量值）。handle 必须来自工具返回值。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -734,7 +734,7 @@
     "type": "function",
     "function": {
       "name": "replace_text",
-      "description": "批量替换文字（TEXT/MTEXT/块属性）。范围给 handles 或过滤条件；默认精确匹配，substring=true 才子串替换。命中超 2000 会拒绝。",
+      "description": "批量替换文字（TEXT/MTEXT/块属性）。范围给 handles 或过滤条件；默认精确匹配，substring=true 才子串替换。命中超 2000 会拒绝。标注（DIMENSION）会被跳过并在 dimensions_skipped 里报数——改标注文字会让文字与测量值脱钩，本工具不代改。",
       "parameters": {
         "type": "object",
         "properties": {

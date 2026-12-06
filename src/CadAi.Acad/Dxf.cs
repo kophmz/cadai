@@ -95,6 +95,21 @@ namespace CadAi.Acad
                 return null;
             }
 
+            // 标注：验证序 1（2026-12-06 实测）——默认标注的 DimensionText 是空串，
+            // 只读它会搜不到「100」这种默认文字；手改过才有值（如「手改 Ø150」）。
+            // 所以手改优先，空则用 Measurement 兜底（图形单位原始值，未乘 DIMLFAC）。
+            var dim = ent as Dimension;
+            if (dim != null)
+            {
+                string dt = null;
+                try { dt = dim.DimensionText; } catch { }
+                if (!string.IsNullOrWhiteSpace(dt)) return dt;
+
+                try { return dim.Measurement.ToString("0.####", CultureInfo.InvariantCulture); }
+                catch { }
+                return null;
+            }
+
             var tbl = ent as Table;
             if (tbl != null)
             {

@@ -256,7 +256,7 @@ commit `eeb3e8e`（2026-11-25）。32 条断言全过，四项回归全过，`ro
 
 | 编号 | 项 | W | 前置 | 验收标准 |
 |---|---|---|---|---|
-| **T26** | A2①：`Dxf.TextOf` 认标注 | W08 | 验证序 1 | `find_entities text_contains` 搜到标注；`inspect diff` 报出标注文字变化；旧 snapshot 被拒 |
+| **T26** ✅ | A2①：`Dxf.TextOf` 认标注 | W08 | 验证序 1 | ✅ 13 项全过；验证序 1 结论：默认标注 `DimensionText` 是**空串**，用 `Measurement` 兜底；`replace_text` 跳过标注并报 `dimensions_skipped`；旧 snapshot 被拒未实测 |
 | **T27** | A2②：两条标注文字规则 | W09 | T26 | 正反例；不传 checks 时 `ok` 语义不变；`test_check_requirements.py` 的 8/7 改 9/8 |
 | **T28** | A1②：`outcome` 三态 | W10 | T23 + 验证序 2 | 写工具超时 → `unknown`+`retryable:false`；handle 不存在 → `not_applied` |
 | **T29** | `get_layer_inventory` | W11 | T22 | 每层实体数 = `get_drawing_info`；类型分布 = `get_entities_stats(layer)`；线型/线宽覆盖计数 |

@@ -33,8 +33,10 @@ namespace CadAi.Acad
     /// </summary>
     internal sealed partial class AcadToolHost
     {
-        /// <summary>快照格式版本。字段变了就加一，diff 遇到旧版本直接拒绝，别猜。</summary>
-        private const int BaselineVersion = 1;
+        /// <summary>快照格式版本。字段变了就加一，diff 遇到旧版本直接拒绝，别猜。
+        /// v2（2026-12-06）：TextOf 开始认标注，标注的文字哈希从空变非空，
+        /// 旧基线不加版本号会把所有标注误报成「文字变了」。</summary>
+        private const int BaselineVersion = 2;
 
         /// <summary>diff 每类最多回多少条明细。计数始终是完整的，明细只是样例。</summary>
         private const int DiffSampleLimit = 200;

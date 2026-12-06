@@ -343,6 +343,17 @@ namespace CadAi.Acad
                 o["position"] = Pt(mt.Location);
             }
 
+            // 标注：dimension_text 是手改文字（默认标注为空串），measurement 是测量值。
+            // 两个都给，模型才能判断「文字和尺寸有没有脱钩」。
+            var dim = ent as Dimension;
+            if (dim != null)
+            {
+                var dt = "";
+                try { dt = dim.DimensionText ?? ""; } catch { }
+                o["dimension_text"] = dt;
+                try { o["measurement"] = Math.Round(dim.Measurement, 4); } catch { }
+            }
+
             var line = ent as Line;
             if (line != null)
             {
