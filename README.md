@@ -114,7 +114,7 @@ dotnet build src\CadAi.Acad\CadAi.Acad.csproj -c Release -t:Rebuild -f net8.0-wi
 
 **max_tokens** 日常问答 4096 够用，长文档 8192 ~ 16384，别贴模型上限，只会让它有空间啰嗦。
 
-数据根、缓存、skill 机制等细节见 [`docs/STRUCTURE.md`](docs/STRUCTURE.md) 与 [`BUILD-FOR-AI.md`](BUILD-FOR-AI.md)。
+数据根、缓存、skill 机制等细节见 [`docs/STRUCTURE.md`](docs/STRUCTURE.md)。
 
 ---
 
@@ -220,5 +220,3 @@ dotnet build src\CadAi.Acad\CadAi.Acad.csproj -c Release -t:Rebuild -f net8.0-wi
 ## 许可
 
 [MIT License](LICENSE)。可自由使用、修改、分发，包括商业用途，保留版权声明即可。
-
-`BUILD-FOR-AI.md` 是给 AI 助手看的施工说明，换模型或换人接手时先让它读这份。

@@ -28,7 +28,16 @@ import subprocess
 import sys
 import tempfile
 
-DEFAULT_ACCORE = r"D:\Program Files\Autocad\AutoCAD 2026\accoreconsole.exe"
+# 不写死具体盘符与版本 —— 按环境变量 → 常见安装根 glob 扫描的顺序找。
+# 找不到时设 CADAI_ACCORE 指向 accoreconsole.exe 即可。
+ACCORE_NAME = "accoreconsole.exe"
+# 常见的 AutoCAD 安装根（不区分 Autocad / Autodesk 两种目录名）
+INSTALL_ROOTS = (
+    r"D:\Program Files\Autocad",
+    r"D:\Program Files\Autodesk",
+    r"C:\Program Files\Autocad",
+    r"C:\Program Files\Autodesk",
+)
 
 
 def _lisp_path(p: str) -> str:
@@ -47,9 +56,10 @@ def find_accore() -> str | None:
     env = os.environ.get("CADAI_ACCORE")
     if env and os.path.exists(env):
         return env
-    cands = [DEFAULT_ACCORE]
-    for base in (r"D:\Program Files\Autocad", r"C:\Program Files\Autodesk"):
-        cands.extend(sorted(glob.glob(os.path.join(base, "AutoCAD *", "accoreconsole.exe")), reverse=True))
+    cands = []
+    for base in INSTALL_ROOTS:
+        # reverse=True：多个版本时装新的优先
+        cands.extend(sorted(glob.glob(os.path.join(base, "AutoCAD *", ACCORE_NAME)), reverse=True))
     return next((c for c in cands if os.path.exists(c)), None)
 
 

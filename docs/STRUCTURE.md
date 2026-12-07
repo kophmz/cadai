@@ -144,19 +144,34 @@ dist\net472-acad2015-2024\
 <工程根>\
 ├─ build.cmd                 一键编译两个包 → dist\{net472,core}
 ├─ package.cmd               编译 + 组装 release\CADAI + 打 zip
-├─ cadai.md                  原始设计文档
 ├─ README.md                 实现说明、坑位清单
 ├─ dist\                     中间产物（按版本）
 ├─ release\                  分发件（CADAI\ 与 CADAI.zip）
 ├─ docs\
+│  ├─ README.md              目录导航（先看这份）
+│  ├─ DECISIONS.md           已定决策 / 已否决方向 / 推翻记录
+│  ├─ TODO.md                待办与验收标准
+│  ├─ PROTOCOLS.md           多协议、错误码与 outcome 语义
+│  ├─ ADD_TOOL.md            加新工具的四处改动与闸门范式
 │  ├─ STRUCTURE.md           本文
-│  └─ panel-dark.png         面板截图
+│  └─ (打包资源)             bat/ps1/txt/xml/json —— package.cmd 按文件名取，勿挪勿改名
 ├─ src\
 │  ├─ CadAi.Core\            net472 + net8.0   与 CAD 无关
 │  ├─ CadAi.Acad\            net472 + net8.0-windows   插件层（net472 编两次）
 │  └─ CadAi.Harness\         net472 + net8.0   离线验证台
+├─ tools\                    主代理侧调用入口与无头批处理（随仓库分发）
+│  ├─ cadai.py               桥接客户端，外部代理的命令行入口
+│  ├─ cadai_orch.py          编排层，统一返回 dict
+│  ├─ start_cad.py           启动 CAD 并点掉启动期模态框
+│  ├─ cadbatch.py            accoreconsole 无头批量导出
+│  ├─ cadfix.py              无头批量修复（只在副本上动）
+│  └─ audit_report.py        读 *.cadai.json 出体检报告（纯离线）
 └─ _tmp\                     调试产物，可整体删除
 ```
+
+> **验收/评测脚本不在仓库里。** 23 个 `test_*.py` + `regress.py` + `routing_bench.py` 等 30 个开发期
+> 自测工具放在与工程根平级的 `CADAI-tests/` 目录，不随 GitHub 分发。
+> 登记表见该目录的 `README.md`。仓库内 `tools/` 只留调用入口与无头批处理能力。
 
 编译细节：
 

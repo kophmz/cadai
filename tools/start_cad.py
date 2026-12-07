@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import glob
 import json
 import os
 import subprocess
@@ -44,7 +45,27 @@ import time
 from ctypes import wintypes
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ACAD = r"D:\Program Files\Autocad\AutoCAD 2026\acad.exe"
+
+# 不写死具体盘符与版本 —— 按环境变量 → 常见安装根 glob 扫描的顺序找。
+# 找不到时设 CADAI_ACAD 指向 acad.exe 即可。
+ACAD_NAME = "acad.exe"
+INSTALL_ROOTS = (
+    r"D:\Program Files\Autocad",
+    r"D:\Program Files\Autodesk",
+    r"C:\Program Files\Autocad",
+    r"C:\Program Files\Autodesk",
+)
+
+
+def find_acad() -> str | None:
+    env = os.environ.get("CADAI_ACAD")
+    if env and os.path.exists(env):
+        return env
+    cands = []
+    for base in INSTALL_ROOTS:
+        # reverse=True：多个版本时装新的优先
+        cands.extend(sorted(glob.glob(os.path.join(base, "AutoCAD *", ACAD_NAME)), reverse=True))
+    return next((c for c in cands if os.path.exists(c)), None)
 
 u = ctypes.windll.user32
 EnumProc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
@@ -172,13 +193,15 @@ def main() -> int:
     args = ap.parse_args()
 
     if not args.no_launch:
-        if not os.path.exists(ACAD):
-            print(f"[失败] 找不到 {ACAD}")
+        acad = find_acad()
+        if not acad:
+            print("[失败] 找不到 acad.exe（已扫 %s）" % " / ".join(INSTALL_ROOTS))
+            print("       设环境变量 CADAI_ACAD 指向 acad.exe 后重试。")
             return 2
         # 注意：这里不能再手动加引号。Popen 的列表参数会自己按需加引号，
         # 手动再加一层会变成 ""D:\...\acad.exe""，explorer 找不到文件、CAD 根本不启动。
-        subprocess.Popen(["explorer.exe", ACAD])
-        print(f"[启动] {ACAD}（经 explorer，直起会被会话回收）")
+        subprocess.Popen(["explorer.exe", acad])
+        print(f"[启动] {acad}（经 explorer，直起会被会话回收）")
 
     deadline = time.time() + args.timeout
     dismissed = 0

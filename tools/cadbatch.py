@@ -24,7 +24,16 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-DEFAULT_ACCORE = r"D:\Program Files\Autocad\AutoCAD 2026\accoreconsole.exe"
+# 不写死具体盘符与版本 —— 按环境变量 → 常见安装根 glob 扫描的顺序找。
+# 找不到时设 CADAI_ACCORE 指向 accoreconsole.exe 即可。
+ACCORE_NAME = "accoreconsole.exe"
+# 常见的 AutoCAD 安装根（不区分 Autocad / Autodesk 两种目录名）
+INSTALL_ROOTS = (
+    r"D:\Program Files\Autocad",
+    r"D:\Program Files\Autodesk",
+    r"C:\Program Files\Autocad",
+    r"C:\Program Files\Autodesk",
+)
 
 
 def _bundle_dll() -> str:
@@ -38,9 +47,10 @@ def find_accore() -> str | None:
     env = os.environ.get("CADAI_ACCORE")
     if env and os.path.exists(env):
         return env
-    cands = [DEFAULT_ACCORE]
-    for base in (r"D:\Program Files\Autocad", r"C:\Program Files\Autodesk"):
-        cands.extend(sorted(glob.glob(os.path.join(base, "AutoCAD *", "accoreconsole.exe")), reverse=True))
+    cands = []
+    for base in INSTALL_ROOTS:
+        # reverse=True：多个版本时装新的优先
+        cands.extend(sorted(glob.glob(os.path.join(base, "AutoCAD *", ACCORE_NAME)), reverse=True))
     for c in cands:
         if os.path.exists(c):
             return c
@@ -50,7 +60,7 @@ def find_accore() -> str | None:
 def _lisp_path(p: str) -> str:
     """
     LISP 字符串里的 \\ 是转义符：(command "_.NETLOAD" "C:\\Users\\...") 里的
-    \\U \\h \\A 会被吃掉，路径直接变成 C:UsershuminAppData... 然后 NETLOAD 失败。
+    \\U \\h \\A 会被吃掉，路径直接变成 C:Users<用户名>AppData... 然后 NETLOAD 失败。
     所以一律换成正斜杠 —— AutoCAD 全系列都认。
     """
     return os.path.abspath(p).replace("\\", "/")
